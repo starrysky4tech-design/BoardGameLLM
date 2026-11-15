@@ -37,6 +37,7 @@ class Weights:
     star: float
     defeat: float
     blocked_card: float
+    burst: float
     samples: int
 
 
@@ -49,6 +50,7 @@ def load_weights(path: Path = WEIGHTS_PATH) -> Weights:
         star=float(data["star"]),
         defeat=float(data["defeat"]),
         blocked_card=float(data["blocked_card"]),
+        burst=float(data["burst"]),
         samples=int(data["samples"]),
     )
 
@@ -131,10 +133,15 @@ class MaquisStrategy:
         blocked = 0
         while True:
             current = self._rules.apply(current, move)
+            if current.unplaced > 0 and self._rng.random() < self._weights.burst:
+                # 残りの巡回がまとめて出る(団員のいる地点にも出て、その団員は捕縛される)。残りの団員は置けない
+                current = self._rules.burst(current, draws[used:])
+                break
             try:
                 current = self._rules.place_patrol(current, draws[used])
             except ValueError:
                 blocked += 1  # 3地点とも埋まったカード(扱いは未確認)。山札は進める
+                current = self._rules.draw_blocked(current, draws[used])
             used += 1
             if current.unplaced <= 0:
                 break

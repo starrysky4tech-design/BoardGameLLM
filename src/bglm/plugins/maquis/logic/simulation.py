@@ -17,6 +17,9 @@ from bglm.plugins.maquis.logic.strategy import MaquisStrategy
 Policy = Callable[[MaquisState, list[MaquisMove]], MaquisMove]
 DEFAULT_MAX_TURNS = 11  # アプリ内ルールの「ゲームは11ターンで終了」(難易度による。普通は14)
 STEP_LIMIT = 400  # 無限ループの保険
+DEFAULT_BURST = (
+    0.3  # 配置のたびに、残りの巡回がまとめて出る確率の仮定(strategy.toml の burst と同じ)
+)
 
 
 @dataclass(frozen=True)
@@ -47,6 +50,7 @@ def play_game(
     rng: random.Random,
     rules: MaquisRules | None = None,
     max_turns: int = DEFAULT_MAX_TURNS,
+    burst: float = DEFAULT_BURST,
 ) -> GameResult:
     rules = rules or MaquisRules()
     state = initial_state()
@@ -62,12 +66,21 @@ def play_game(
         state = rules.apply(state, move)
         moves += 1
         if isinstance(move, Place):
+            if state.unplaced > 0 and rng.random() < burst:
+                # 残りの巡回がまとめて出る。引くカードは山札(尽きたら全10枚)から無作為に
+                rest = [c for c, n in state.deck.remaining for _ in range(n)]
+                again = load_cards()
+                rng.shuffle(rest)
+                rng.shuffle(again)
+                state = rules.burst(state, rest + again)
+                continue
             cards = [c for c, n in state.deck.remaining for _ in range(n)] or load_cards()
             card = rng.choice(cards)  # 山札が空なら、全10枚を混ぜ直す(実機で確認)
             try:
                 state = rules.place_patrol(state, card)
             except ValueError:
                 blocked += 1
+                state = rules.draw_blocked(state, card)
     r = state.resources
     return GameResult(
         defeated=state.defeated,

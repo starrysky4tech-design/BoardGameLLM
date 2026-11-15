@@ -7,7 +7,8 @@ from bglm.core.models import TimeBudget
 from bglm.plugins.maquis.logic.models import EndPhase, MaquisState, Phase, Place, Resolve
 from bglm.plugins.maquis.logic.patrol import PatrolCard, PatrolDeck
 from bglm.plugins.maquis.logic.rules import MaquisRules, initial_state
-from bglm.plugins.maquis.logic.strategy import MaquisStrategy, load_weights
+from bglm.plugins.maquis.logic.simulation import Policy, play_game, strategy_policy
+from bglm.plugins.maquis.logic.strategy import MaquisStrategy, Weights, load_weights
 
 # どの巡回も、まず ① の cafe に出る(cafe が埋まっていれば ② の grocer)。畑(西)は cafe を通らないと戻れない
 CAFE_FIRST: PatrolCard = ("cafe", "grocer", "pont_leveque")
@@ -103,3 +104,15 @@ def test_runs_a_whole_game_with_only_legal_moves() -> None:
                 pass
         if isinstance(move, EndPhase) and state.phase is Phase.PLACEMENT:
             assert state.turn >= 2
+
+
+def strategy_policy_for(weights: Weights, seed: int) -> Policy:
+    return strategy_policy(MaquisStrategy(weights=weights, rng=random.Random(seed)))
+
+
+def test_many_strategy_games_never_desync_the_deck() -> None:
+    # 3地点とも埋まったカードや、まとめて出る巡回があっても、山札の並びが崩れない(以前は ValueError)
+    weights = replace(load_weights(), samples=3)
+    for seed in range(6):
+        policy = strategy_policy_for(weights, seed)
+        play_game(policy, random.Random(2000 + seed), max_turns=6)

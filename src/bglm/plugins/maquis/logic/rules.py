@@ -11,7 +11,7 @@
 """
 
 import json
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
@@ -157,6 +157,13 @@ class MaquisRules:
         deck = state.deck.drawn_from(card, full_deck())
         return replace(state, patrols=state.patrols | {at}, deck=deck)
 
+    def draw_blocked(self, state: MaquisState, card: PatrolCard) -> MaquisState:
+        """置き先が決まらないカード(3地点とも埋まり)が引かれた後の状態。巡回は出さず、山札だけ進める。
+
+        このカードの捕縛の扱いは未確認。シミュレーションと方針の標本で、山札の並びを保つために使う。
+        """
+        return replace(state, deck=state.deck.drawn_from(card, full_deck()))
+
     def _resolve(self, state: MaquisState, move: Resolve) -> MaquisState:
         action = self._actions[move.location][move.slot]
         resources = state.resources.with_delta(
@@ -190,15 +197,7 @@ class MaquisRules:
         """
         captured = sum(1 for loc in state.agents if not self._returns(state, loc))
         defeated = captured >= state.agents_total
-        if captured == 1 and state.prisoners >= 1:
-            # 監獄は定員1人: 新しい捕縛者が入ると、前の囚人が戻り、使える団員の数は変わらない
-            # (実機で2回確認、2026-11-15: ターン6・9。捕縛の無いターンは、囚人は戻らない)。
-            # 2人以上が同時に捕縛されたときの扱いは未確認なので、従来どおり(全員が引かれる)にする
-            total = state.agents_total
-            prisoners = 1
-        else:
-            total = state.agents_total - captured
-            prisoners = state.prisoners + captured
+        total, prisoners = self._capture(state, captured)
         return replace(
             state,
             turn=state.turn + 1,
@@ -210,6 +209,47 @@ class MaquisRules:
             acted=frozenset(),
             patrols=frozenset(),
             defeated=defeated,
+        )
+
+    def _capture(self, state: MaquisState, captured: int) -> tuple[int, int]:
+        """`captured` 人が捕縛されたあとの (使える団員の数, 監獄の人数)。
+
+        監獄は定員1人: 監獄に1人いる状態で1人が捕縛されると、前の囚人が戻り、使える団員の数は変わらない
+        (実機で2回確認、2026-11-15: ターン6・9。捕縛の無いターンは、囚人は戻らない)。
+        2人以上が同時に捕縛されたときの扱いは未確認なので、従来どおり(全員が引かれる)にする。
+        """
+        if captured == 1 and state.prisoners >= 1:
+            return state.agents_total, 1
+        return state.agents_total - captured, state.prisoners + captured
+
+    def burst(self, state: MaquisState, cards: Sequence[PatrolCard]) -> MaquisState:
+        """配置の途中で、そのターンの残りの巡回がまとめて出る(実機で5回観測、2026-11-15)。
+
+        観測: 巡回の合計は、そのターンの使える団員の数 M と同じ。一部の配置の直後に、残りがまとめて出て、
+        残りの団員は置けなくなる(未配置が 0 になる)。まとめて出るときは、団員のいる地点にも巡回が出て、
+        その団員は捕縛される(ターン11)。**まとめて出るきっかけは未確認**(地点の種類・ターン数では説明できなかった)ので、
+        いつ起きるかはここでは決めない。呼び出し側が、確率の仮定で呼ぶ(`strategy.py`、`simulation.py`)。
+        `cards` は、これから引かれるカードの並び(残りの巡回の数だけ使う)。置き先が決まらないカードは出さない。
+        """
+        remaining = max(0, state.agents_total - len(state.patrols))
+        patrols = state.patrols
+        deck = state.deck
+        for card in cards[:remaining]:
+            deck = deck.drawn_from(card, full_deck())
+            at = landing(card, patrols)  # 団員のいる地点は飛ばさない
+            if at is not None:
+                patrols = patrols | {at}
+        captured = [a for a in state.agents if self._board.node_of(a) in patrols]
+        total, prisoners = self._capture(state, len(captured))
+        return replace(
+            state,
+            patrols=patrols,
+            deck=deck,
+            agents=tuple(a for a in state.agents if a not in captured),
+            unplaced=0,
+            agents_total=total,
+            prisoners=prisoners,
+            defeated=len(captured) >= state.agents_total > 0,
         )
 
     # --- 終局 ---

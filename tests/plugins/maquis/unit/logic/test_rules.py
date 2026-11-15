@@ -370,3 +370,53 @@ def test_black_market_sells_food_or_medicine_for_funds_at_a_morale_cost() -> Non
 def test_black_market_is_not_offered_at_the_last_morale() -> None:
     s = action_with(("black_market",), morale=1, food=1)
     assert Resolve("black_market", 0) not in RULES.legal_moves(s)
+
+
+def placement_state(
+    agents: tuple[str, ...], patrols: frozenset[str], total: int = 4
+) -> "MaquisState":
+    return replace(
+        initial_state(),
+        agents_total=total,
+        unplaced=total - len(agents),
+        agents=agents,
+        patrols=patrols,
+    )
+
+
+def deck_cards() -> list[tuple[str, str, str]]:
+    return [c for c, n in initial_state().deck.remaining for _ in range(n)]
+
+
+def test_burst_places_the_remaining_patrols_and_ends_the_placement() -> None:
+    # 観測(2局目 ターン10): M=4。闇市に置いて巡回1つ(無線B)、食料品店に置いたあとに3つまとめて出た
+    s = placement_state(("black_market", "grocer"), frozenset({"radio_b"}))
+    cards = [c for c in deck_cards() if c[0] not in ("radio_b", "black_market", "grocer")][:3]
+    after = RULES.burst(s, cards)
+    assert len(after.patrols) == 4  # 合計は M
+    assert {c[0] for c in cards} <= after.patrols
+    assert after.unplaced == 0
+    assert after.deck.size() == s.deck.size() - 3  # 残り3つ分だけ引く
+    assert RULES.legal_moves(after) == [EndPhase()]
+
+
+def test_burst_captures_an_agent_on_a_landing_spot() -> None:
+    # 観測(2局目 ターン11): まとめて出た巡回が食料品店に出て、そこの団員が捕縛された(団員のいる地点を飛ばさない)
+    s = placement_state(("black_market", "grocer"), frozenset({"radio_b"}), total=4)
+    s = replace(s, prisoners=1)
+    grocer_first = next(c for c in deck_cards() if c[0] == "grocer")
+    others = [
+        c for c in deck_cards() if c != grocer_first and c[0] not in ("black_market", "radio_b")
+    ]
+    after = RULES.burst(s, [grocer_first, *others[:2]])
+    assert "grocer" in after.patrols
+    assert after.agents == ("black_market",)
+    # 監獄に1人いて1人が捕縛された: 前の囚人が戻り、使える団員は変わらない
+    assert (after.agents_total, after.prisoners, after.defeated) == (4, 1, False)
+
+
+def test_burst_with_every_agent_captured_is_a_defeat() -> None:
+    s = placement_state(("grocer",), frozenset(), total=1)
+    grocer_first = next(c for c in deck_cards() if c[0] == "grocer")
+    after = RULES.burst(s, [grocer_first])
+    assert after.defeated
