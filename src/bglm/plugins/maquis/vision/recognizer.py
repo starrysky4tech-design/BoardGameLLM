@@ -4,6 +4,8 @@
 画面から読めないもの(ターン数、行動済み、山札の残り)は、直前の状態に、合法手を高々1〜2手打った結果として
 照合し、一致した状態から引き継ぐ。一致しなければ入力を送らず止まる(推測で埋めない)。
 
+- まとめて出た巡回(配置の途中で未配置が 0 になる): 捨札を、引かれた枚数だけスクロールして読み、
+  `rules.burst` の結果が盤と一致したときだけ採る(deck_reader.read_discards)
 - 山札: 巡回が1つ増えたら、山札の画面を開いて捨札の先頭を読み、山札から引く(deck_reader.py)。
   巡回がいくつ増えたか分からない(2つ以上)ときは、カードが決まらないので止まる
 - 最初の観測(直前の状態が無い)は、対局の開始直後(団員を置く前、山札10枚)とみなして照合する。
@@ -21,7 +23,7 @@ from numpy.typing import NDArray
 from bglm.core.models import Frame, Recognition, UiKind, UiState
 from bglm.core.protocols import GameIo
 from bglm.plugins.maquis.logic.board import Board, default_board
-from bglm.plugins.maquis.logic.models import MaquisState
+from bglm.plugins.maquis.logic.models import MaquisState, Phase, Place
 from bglm.plugins.maquis.logic.patrol import PatrolDeck, full_deck, landing
 from bglm.plugins.maquis.logic.rules import MaquisRules, initial_state
 from bglm.plugins.maquis.vision import layout
@@ -90,7 +92,14 @@ class MaquisRecognizer:
         base = previous if previous is not None else self._start()
         found = self._follow(base, reading)
         if found is None:
-            return _waiting(reading.confidence, ("no_matching_move",))
+            # 配置の途中で、残りの巡回がまとめて出た(未配置が 0 になる)ときの照合
+            burst = self._follow_burst(base, reading)
+            if burst is None:
+                return _waiting(reading.confidence, ("no_matching_move",))
+            state, problem = self._finish_burst(io, base, burst, reading)
+            if state is None:
+                return _unknown(reading.confidence, (problem or "state",))
+            return Recognition(UiState(UiKind.PLAYABLE, "board"), state, reading.confidence)
         candidate, plies = found
         state, problem = self._finish(io, base, candidate, reading, plies)
         if state is None:
@@ -121,6 +130,60 @@ class MaquisRecognizer:
                 for move in self._rules.legal_moves(state)
             ]
         return None
+
+    def _follow_burst(self, previous: MaquisState, reading: BoardReading) -> MaquisState | None:
+        """直前の状態から1人を置いたあとに、残りの巡回がまとめて出た盤か(`rules.burst`)。
+
+        置いた団員が出現した巡回で捕縛されると、置いた地点が盤に残らない。どの地点でも、まとめて出た後の
+        状態は同じ(巡回は団員を飛ばさず、捕縛された団員は盤から消える)なので、条件に合う最初の手を使う。
+        合うものが無ければ None。
+        """
+        if previous.phase is not Phase.PLACEMENT or previous.unplaced <= 0:
+            return None
+        if reading.phase is not Phase.PLACEMENT or reading.unplaced != 0:
+            return None
+        if reading.stars != previous.stars or not reading.patrols >= previous.patrols:
+            return None
+        same = all(
+            previous.resources.get(n) == reading.resources.get(n)
+            for n in previous.resources.__dataclass_fields__
+            if n != "morale"
+        )
+        if not same:
+            return None
+        for move in self._rules.legal_moves(previous):
+            if not isinstance(move, Place):
+                continue
+            after = self._rules.apply(previous, move)
+            if after.unplaced <= 0 or not set(reading.agents) <= set(after.agents):
+                continue
+            captured = set(after.agents) - set(reading.agents)
+            if all(self._board.node_of(a) in reading.patrols for a in captured):
+                return after
+        return None
+
+    def _finish_burst(
+        self, io: GameIo, previous: MaquisState, candidate: MaquisState, reading: BoardReading
+    ) -> tuple[MaquisState | None, str | None]:
+        """まとめて出た巡回の分のカードを捨札から読み、`rules.burst` の結果が盤と一致することを確かめる。"""
+        draws = candidate.agents_total - len(previous.patrols)  # そのターンの巡回の合計は M
+        if draws < 1:
+            return None, "burst_no_draws"
+        read = self._deck_reader.read_discards(io, draws)
+        if read.problem is not None:
+            return None, read.problem
+        try:
+            after = self._rules.burst(candidate, tuple(reversed(read.cards)))  # 引いた順
+        except ValueError:
+            return None, "card_not_in_deck"
+        if (
+            after.patrols != reading.patrols
+            or after.agents != reading.agents
+            or after.agents_total != reading.agents_total
+            or reading.prison != (after.prisoners > 0)
+        ):
+            return None, "burst_mismatch"
+        return replace(after, resources=reading.resources), None
 
     def _finish(
         self,

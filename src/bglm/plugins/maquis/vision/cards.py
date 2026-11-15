@@ -39,13 +39,19 @@ def _icons() -> dict[str, list[NDArray[np.uint8]]]:
 
 
 def find_left(image: NDArray[np.uint8], x_range: tuple[int, int]) -> int | None:
-    """カードの左枠線(縦の濃い線)の x。`x_range` の中で最初のもの。無ければ None(カードが無い)。"""
+    """カードの左枠線(縦の濃い線)の x。`x_range` の中で最初のもの。無ければ None(カードが無い)。
+
+    捨札をスクロールすると、パネルの左端に前のカードの右枠が細く残る。その枠の続き(`x_range` の手前から
+    続く濃い線)は、左枠ではないので除く(線の始まりだけを数える)。
+    """
     g = gray(image)
     x0, x1 = x_range
     y0, y1 = BORDER_ROWS
-    fraction = np.mean(g[y0:y1, x0 : x1 + CARD_LEFT_SEARCH] < BORDER_DARK, axis=0)
-    hits = np.nonzero(fraction >= BORDER_FRACTION)[0]
-    return int(hits[0]) + x0 if len(hits) else None
+    lead = 12  # 範囲の手前の何画素かを見て、線の始まりかを決める
+    fraction = np.mean(g[y0:y1, x0 - lead : x1 + CARD_LEFT_SEARCH] < BORDER_DARK, axis=0)
+    dark = fraction >= BORDER_FRACTION
+    starts = [i for i in range(lead, len(dark)) if dark[i] and not dark[i - 1]]
+    return x0 + starts[0] - lead if starts else None
 
 
 def read_icon(window: NDArray[np.uint8]) -> tuple[str | None, float]:
@@ -82,10 +88,43 @@ def read_card(image: NDArray[np.uint8], left: int) -> tuple[PatrolCard | None, f
     return (places[0], places[1], places[2]), confidence
 
 
-def read_discard_top(image: NDArray[np.uint8]) -> tuple[PatrolCard | None, float, bool]:
-    """捨札の先頭(最も新しい)カード。返り値は (カード, 確信度, 捨札にカードがあるか)。"""
-    left = find_left(image, layout.DISCARD_FIRST_LEFT)
+def read_discard_top(
+    image: NDArray[np.uint8], x_range: tuple[int, int] = layout.DISCARD_FIRST_LEFT
+) -> tuple[PatrolCard | None, float, bool]:
+    """捨札の先頭(最も新しい)カード。返り値は (カード, 確信度, 捨札にカードがあるか)。
+
+    `x_range` は先頭カードの左枠の x の範囲。スクロールした後は `layout.DISCARD_SCROLLED_LEFT`。
+    """
+    left = find_left(image, x_range)
     if left is None:
         return None, 1.0, False
     card, confidence = read_card(image, left)
     return card, confidence, True
+
+
+def border_starts(image: NDArray[np.uint8], x_range: tuple[int, int]) -> list[int]:
+    """`x_range` の中の、縦の濃い線の始まりの x(左から順)。"""
+    g = gray(image)
+    x0, x1 = x_range
+    y0, y1 = BORDER_ROWS
+    lead = 12
+    fraction = np.mean(g[y0:y1, x0 - lead : x1 + 1] < BORDER_DARK, axis=0)
+    dark = fraction >= BORDER_FRACTION
+    return [x0 + i - lead for i in range(lead, len(dark)) if dark[i] and not dark[i - 1]]
+
+
+def visible_cards(image: NDArray[np.uint8]) -> list[tuple[PatrolCard, float]]:
+    """捨札のパネルに、全体が見えているカード(左から順)。読めないカードは含めない。
+
+    カード1枚の幅(446)より近い線は、同じカードの枠の内側の線なので、前の線の1枚分あとだけを数える。
+    """
+    out: list[tuple[PatrolCard, float]] = []
+    last = -10_000
+    for left in border_starts(image, layout.DISCARD_READABLE_LEFT):
+        if left - last < layout.DECK_CARD_PITCH - 60:
+            continue
+        card, score = read_card(image, left)
+        last = left
+        if card is not None:
+            out.append((card, score))
+    return out

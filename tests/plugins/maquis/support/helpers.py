@@ -11,7 +11,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from bglm.core.models import Frame, InputAction
-from bglm.plugins.maquis.vision.deck_reader import DiscardRead
+from bglm.plugins.maquis.vision.deck_reader import DiscardRead, DiscardsRead
 from bglm.toolkit.images import load_image
 
 RAW = Path("datasets/raw/maquis/feasibility")
@@ -47,10 +47,23 @@ class ScriptedIo:
 class FakeDeckReader:
     """山札の画面を開かず、決めたカードを返す。読み取りの回数を数える。"""
 
-    def __init__(self, read: Callable[[], DiscardRead] | DiscardRead) -> None:
+    def __init__(
+        self,
+        read: Callable[[], DiscardRead] | DiscardRead,
+        discards: DiscardsRead | None = None,
+    ) -> None:
         self._read = read
+        self._discards = discards
         self.calls = 0
+        self.requested = 0
 
     def read_discard_top(self, io: object) -> DiscardRead:
         self.calls += 1
         return self._read() if callable(self._read) else self._read
+
+    def read_discards(self, io: object, count: int) -> DiscardsRead:
+        """まとめて出た巡回の分を、決めたカードで返す(新しい順)。読み取りの回数と、頼まれた枚数を記録する。"""
+        self.calls += 1
+        self.requested = count
+        assert isinstance(self._discards, DiscardsRead)
+        return self._discards
