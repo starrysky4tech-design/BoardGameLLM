@@ -169,3 +169,17 @@ def test_morale_drop_at_turn_change_does_not_fail_the_verification(
     screens += [ScreenKind.BOARD]
     ex, io = make([lowered])
     assert ex.execute(io, state, EndPhase()).success  # type: ignore[arg-type]
+
+
+def test_place_followed_by_a_burst_is_accepted(screens: list[ScreenKind]) -> None:
+    # 配置の後、残りの巡回がまとめて出た(未配置が 0)。認識器はそれを照合して返す。予測とは一致しないが成功とする
+    state = replace(initial_state(), agents_total=3, unplaced=3)
+    burst_result = replace(
+        state,
+        unplaced=0,
+        agents=("grocer",),
+        patrols=frozenset({"radio_a", "radio_b", "black_market"}),
+    )
+    screens += [ScreenKind.BOARD]
+    ex, io = make([burst_result])
+    assert ex.execute(io, state, Place("grocer")).success  # type: ignore[arg-type]

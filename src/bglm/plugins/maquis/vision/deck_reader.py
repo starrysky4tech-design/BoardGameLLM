@@ -12,11 +12,11 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from bglm.core.models import Drag, Point, Tap
+from bglm.core.models import Drag, Frame, Point, Tap
 from bglm.core.protocols import GameIo
 from bglm.plugins.maquis.logic.patrol import PatrolCard
 from bglm.plugins.maquis.vision import layout
-from bglm.plugins.maquis.vision.cards import read_discard_top, visible_cards
+from bglm.plugins.maquis.vision.cards import deck_visible_cards, read_discard_top, visible_cards
 from bglm.plugins.maquis.vision.screens import ScreenKind, classify_screen
 from bglm.toolkit.waiting import poll
 
@@ -27,6 +27,8 @@ SCROLL_WAIT_SEC = 1.0  # スクロールの慣性が止まるまでの待ち
 MAX_SWIPES_PER_CARD = 4  # 1枚読むのに、スワイプを何回まで許すか
 STALL_LIMIT = 3  # 新しいカードが見つからないスワイプが続いたら、端とみなす
 MAX_REWINDS = 8  # 先頭へ戻すスワイプの上限
+OPEN_SETTLE_SEC = 1.5  # 画面を閉じた後、描画が収まるまでの待ち(山札を開く前)
+MAX_DECK_SWIPES = 30  # 山札を読むスワイプの上限
 SAME_SCREEN_DIFF = 0.5  # 画面が変わらない(スクロールの端に着いた)とみなす、画素の平均の差
 
 
@@ -52,15 +54,7 @@ class DeckReader:
         self._sleep = sleep
 
     def read_discard_top(self, io: GameIo) -> DiscardRead:
-        io.perform(Tap(Point(*layout.DECK_BUTTON)))
-        frame, opened = poll(
-            io.capture,
-            lambda f: classify_screen(f.image) is ScreenKind.DECK,
-            tries=OPEN_TRIES,
-            wait_sec=WAIT_SEC,
-            sleep=self._sleep,
-            wait_first=True,
-        )
+        frame, opened = self._open(io)
         if not opened:
             return DiscardRead(None, 0.0, problem="deck_not_open")
         card, confidence, present = read_discard_top(frame.image)
@@ -89,15 +83,7 @@ class DeckReader:
         """
         if count < 1:
             raise ValueError(f"count は1以上: {count}")
-        io.perform(Tap(Point(*layout.DECK_BUTTON)))
-        frame, opened = poll(
-            io.capture,
-            lambda f: classify_screen(f.image) is ScreenKind.DECK,
-            tries=OPEN_TRIES,
-            wait_sec=WAIT_SEC,
-            sleep=self._sleep,
-            wait_first=True,
-        )
+        frame, opened = self._open(io)
         if not opened:
             return DiscardsRead((), 0.0, problem="deck_not_open")
         self._scroll_to_start(io)  # 前に開いたときの位置が残っているので、先頭へ戻す
@@ -154,5 +140,83 @@ class DeckReader:
             current = io.capture().image
             diff = float(np.mean(np.abs(current.astype(int) - previous.astype(int))))
             if diff < SAME_SCREEN_DIFF:
+                return
+            previous = current
+
+    def read_deck_pile(self, io: GameIo) -> DiscardsRead:
+        """山札の残り(左のパネル)を、左から順に全部読む(閲覧のみ)。山札の中身は多重集合として扱える
+        (巡回カードは10枚すべて別のもの)。画面を閉じても位置が残るので、まず左へ戻してから読む。"""
+        frame, opened = self._open(io)
+        if not opened:
+            return DiscardsRead((), 0.0, problem="deck_not_open")
+        self._rewind_deck(io)
+        cards: list[PatrolCard] = []
+        confidence = 1.0
+        problem: str | None = None
+        previous = io.capture().image
+        stalled = 0
+        for _ in range(MAX_DECK_SWIPES):
+            image = io.capture().image
+            added = 0
+            for card, score in deck_visible_cards(image):
+                if card not in cards:
+                    cards.append(card)
+                    confidence = min(confidence, score)
+                    added += 1
+            diff = float(np.mean(np.abs(image.astype(int) - previous.astype(int))))
+            previous = image
+            stalled = stalled + 1 if (added == 0 and diff < SAME_SCREEN_DIFF) else 0
+            if stalled >= STALL_LIMIT:
+                break  # 端に着いた(新しいカードも動きも無い)
+            io.perform(
+                Drag(Point(*layout.DECK_STEP[0]), Point(*layout.DECK_STEP[1]), layout.DECK_STEP[2])
+            )
+            self._sleep(SCROLL_WAIT_SEC)
+        else:
+            problem = "too_many_swipes"
+        io.perform(Tap(Point(*layout.DECK_BACK)))
+        _, closed = poll(
+            io.capture,
+            lambda f: classify_screen(f.image) is ScreenKind.BOARD,
+            tries=CLOSE_TRIES,
+            wait_sec=WAIT_SEC,
+            sleep=self._sleep,
+            wait_first=True,
+        )
+        if not closed:
+            return DiscardsRead(tuple(cards), confidence, problem="deck_not_closed")
+        return DiscardsRead(tuple(cards), confidence, problem)
+
+    def _open(self, io: GameIo) -> tuple[Frame, bool]:
+        """山札の画面を開く。直前に画面を閉じた描画の途中でタップされると開かないことがあるので、待ってから
+        タップし、開かなければもう一度だけ試す(実機で、続けて読むときに一度だけ失敗した)。"""
+        frame: Frame = io.capture()
+        for attempt in range(2):
+            self._sleep(OPEN_SETTLE_SEC if attempt == 0 else 0.0)
+            io.perform(Tap(Point(*layout.DECK_BUTTON)))
+            frame, opened = poll(
+                io.capture,
+                lambda f: classify_screen(f.image) is ScreenKind.DECK,
+                tries=OPEN_TRIES,
+                wait_sec=WAIT_SEC,
+                sleep=self._sleep,
+                wait_first=True,
+            )
+            if opened:
+                return frame, True
+        return frame, False
+
+    def _rewind_deck(self, io: GameIo) -> None:
+        """山札のパネルを左端へ戻す(右へ速くスワイプし、画面が変わらなくなったら止める)。"""
+        start, end, ms = layout.DECK_REWIND
+        previous = io.capture().image
+        for _ in range(MAX_REWINDS):
+            io.perform(Drag(Point(*start), Point(*end), ms))
+            self._sleep(SCROLL_WAIT_SEC)
+            current = io.capture().image
+            if (
+                float(np.mean(np.abs(current.astype(int) - previous.astype(int))))
+                < SAME_SCREEN_DIFF
+            ):
                 return
             previous = current

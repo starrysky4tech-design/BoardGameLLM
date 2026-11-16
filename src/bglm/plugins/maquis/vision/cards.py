@@ -128,3 +128,18 @@ def visible_cards(image: NDArray[np.uint8]) -> list[tuple[PatrolCard, float]]:
         if card is not None:
             out.append((card, score))
     return out
+
+
+def deck_visible_cards(image: NDArray[np.uint8]) -> list[tuple[PatrolCard, float]]:
+    """山札のパネルに、読めるカード(左から順)。山札は左の列にあり、カードの枠は x 480〜1000 の範囲に出る。
+
+    山札のカードは、読めるほど左にあるものだけ読む(絵が右のパネルの端で切れる分は読まない)。
+    """
+    out: list[tuple[PatrolCard, float]] = []
+    for left in border_starts(image, (470, 1000)):
+        if left > 820:
+            continue  # 絵(枠の +95〜+215)がパネルの右端で切れるカードは、読まない
+        card, score = read_card(image, left)
+        if card is not None:
+            out.append((card, score))
+    return out

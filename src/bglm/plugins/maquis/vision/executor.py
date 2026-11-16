@@ -16,7 +16,14 @@ from dataclasses import replace
 from bglm.core.models import ExecutionResult, InputAction, Point, Tap
 from bglm.core.protocols import GameIo
 from bglm.plugins.maquis.logic.board import Board, default_board
-from bglm.plugins.maquis.logic.models import EndPhase, MaquisMove, MaquisState, Place, Resolve
+from bglm.plugins.maquis.logic.models import (
+    EndPhase,
+    MaquisMove,
+    MaquisState,
+    Phase,
+    Place,
+    Resolve,
+)
 from bglm.plugins.maquis.logic.rules import MaquisRules
 from bglm.plugins.maquis.vision import layout
 from bglm.plugins.maquis.vision.alignment import Alignment
@@ -145,7 +152,9 @@ class MaquisExecutor:
             same_morale = replace(
                 expected, resources=replace(expected.resources, morale=actual.resources.morale)
             )
-            return not self._rules.diff(same_morale, actual)
+            if not self._rules.diff(same_morale, actual):
+                return True
+            return _burst_after_place(expected, actual, move)
 
         seen, ok = poll(
             probe,
@@ -160,3 +169,21 @@ class MaquisExecutor:
         if seen[0] is not ScreenKind.BOARD:
             reason = f"verify_failed:{seen[0].value}"
         return ExecutionResult(False, reason, actions)
+
+
+def _burst_after_place(expected: MaquisState, actual: MaquisState, move: MaquisMove) -> bool:
+    """配置の後に、残りの巡回がまとめて出た(未配置が 0 になった)結果か。
+
+    予測(`rules.apply`)は巡回を含まないので、まとめて出た後の盤とは一致しない。認識器は、まとめて出た巡回を
+    捨札で照合してから状態を返す(`recognizer._finish_burst`)ので、ここでは、その結果が「配置の後で残りが
+    まとめて出た」形になっているかだけを見る。
+    """
+    if not isinstance(move, Place) or expected.unplaced <= 0:
+        return False
+    return (
+        actual.turn == expected.turn
+        and actual.phase is Phase.PLACEMENT
+        and actual.unplaced == 0
+        and set(expected.patrols) <= set(actual.patrols)
+        and set(actual.agents) <= set(expected.agents) | {move.location}
+    )

@@ -38,6 +38,7 @@ def main() -> int:
     print("引かれた枚数(推定):", draws)
     read = reader.read_discards(io, draws)
     print("捨札:", read.problem, read.cards)
+    # 捨札は上で読み済みなので、認識の照合にはその結果を使う(山札を2回開かない)
     result = recognizer.observe(io, previous)
     print("認識:", result.ui, result.low_confidence)
     return 0
