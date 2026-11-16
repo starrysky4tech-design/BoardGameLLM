@@ -11,12 +11,18 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 import numpy as np
+from numpy.typing import NDArray
 
 from bglm.core.models import Drag, Frame, Point, Tap
 from bglm.core.protocols import GameIo
 from bglm.plugins.maquis.logic.patrol import PatrolCard
 from bglm.plugins.maquis.vision import layout
-from bglm.plugins.maquis.vision.cards import deck_visible_cards, read_discard_top, visible_cards
+from bglm.plugins.maquis.vision.cards import (
+    border_starts,
+    deck_visible_cards,
+    read_discard_top,
+    visible_cards,
+)
 from bglm.plugins.maquis.vision.screens import ScreenKind, classify_screen
 from bglm.toolkit.waiting import poll
 
@@ -144,7 +150,12 @@ class DeckReader:
         frame, opened = self._open(io)
         if not opened:
             return DiscardsRead((), 0.0, problem="deck_not_open")
-        self._rewind_deck(io)
+        self._sleep(OPEN_SETTLE_SEC)  # 開いた直後は描画が落ち着かないので、待ってから先頭を確かめる
+        if not self._rewind_deck(io):
+            self._close_deck(
+                io
+            )  # 先頭が確かめられないときも、画面を閉じてから返す(開いたままにしない)
+            return DiscardsRead((), 0.0, problem="deck_not_at_start")
         cards: list[PatrolCard] = []
         confidence = 1.0
         problem: str | None = None
@@ -201,9 +212,24 @@ class DeckReader:
                 return frame, True
         return frame, False
 
-    def _rewind_deck(self, io: GameIo) -> None:
-        """山札のパネルを左端へ戻す(右へ速くスワイプを固定回数。端で止まる)。"""
+    def _close_deck(self, io: GameIo) -> None:
+        io.perform(Tap(Point(*layout.DECK_BACK)))
+        self._sleep(WAIT_SEC)
+
+    def _rewind_deck(self, io: GameIo) -> bool:
+        """山札のパネルを左端へ戻す。先頭のカードの左枠が基準の位置(`layout.DECK_START_BORDER`)に来るまで、
+        右へ速くスワイプする。来なければ False(先頭が確かめられないので、読まない)。"""
         start, end, ms = layout.DECK_REWIND
         for _ in range(MAX_REWINDS):
+            if _at_deck_start(io.capture().image):
+                return True
             io.perform(Drag(Point(*start), Point(*end), ms))
             self._sleep(SCROLL_WAIT_SEC)
+        return _at_deck_start(io.capture().image)
+
+
+def _at_deck_start(image: NDArray[np.uint8]) -> bool:
+    """山札の先頭のカードの左枠が、基準の位置にあるか(パネルが左端にあるか)。"""
+    lo, hi = layout.DECK_START_BORDER
+    starts = border_starts(image, (470, 1000))
+    return bool(starts) and lo <= starts[0] <= hi
