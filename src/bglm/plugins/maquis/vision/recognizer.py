@@ -15,6 +15,7 @@
 """
 
 from dataclasses import replace
+from itertools import permutations
 
 import cv2
 import numpy as np
@@ -165,25 +166,37 @@ class MaquisRecognizer:
     def _finish_burst(
         self, io: GameIo, previous: MaquisState, candidate: MaquisState, reading: BoardReading
     ) -> tuple[MaquisState | None, str | None]:
-        """まとめて出た巡回の分のカードを捨札から読み、`rules.burst` の結果が盤と一致することを確かめる。"""
+        """まとめて出た巡回の分のカードを捨札から読み、`rules.burst` の結果が盤と一致することを確かめる。
+
+        山札の残りが引く枚数に足りないときは、途中で捨札が混ぜ直されて山札が10枚に戻る(実機で確認、2026-11-15)。
+        混ぜ直す前に引いた分は、捨札から消えるが、山札の残り全部(多重集合)と分かる。順序だけが不明なので、
+        順序を全部試し、盤と一致するもの(最初の1つ)を採る。混ぜ直した後に引いた分だけが、捨札に見える。
+        """
         draws = candidate.agents_total - len(previous.patrols)  # そのターンの巡回の合計は M
         if draws < 1:
             return None, "burst_no_draws"
-        read = self._deck_reader.read_discards(io, draws)
+        old = [c for c, n in previous.deck.remaining for _ in range(n)]
+        from_old = min(draws, len(old))  # 混ぜ直す前に引く枚数(山札の残りを使い切る)
+        visible = draws - from_old  # 混ぜ直した後に引いた枚数(捨札に見える)
+        # 混ぜ直しが起きるなら、捨札に見えるのは混ぜ直した後の分だけ。起きないなら、引いた分すべて
+        read = self._deck_reader.read_discards(io, visible if visible > 0 else draws)
         if read.problem is not None:
             return None, read.problem
-        try:
-            after = self._rules.burst(candidate, tuple(reversed(read.cards)))  # 引いた順
-        except ValueError:
-            return None, "card_not_in_deck"
-        if (
-            after.patrols != reading.patrols
-            or after.agents != reading.agents
-            or after.agents_total != reading.agents_total
-            or reading.prison != (after.prisoners > 0)
-        ):
-            return None, "burst_mismatch"
-        return replace(after, resources=reading.resources), None
+        drawn_after = tuple(reversed(read.cards))  # 引いた順
+        orders = {tuple(o) for o in permutations(old)} if visible > 0 else {()}
+        for order in sorted(orders):
+            try:
+                after = self._rules.burst(candidate, (*order, *drawn_after))
+            except ValueError:
+                continue
+            if (
+                after.patrols == reading.patrols
+                and after.agents == reading.agents
+                and after.agents_total == reading.agents_total
+                and reading.prison == (after.prisoners > 0)
+            ):
+                return replace(after, resources=reading.resources), None
+        return None, "burst_mismatch"
 
     def _finish(
         self,

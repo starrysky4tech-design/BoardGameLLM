@@ -102,8 +102,13 @@ class MaquisRules:
                 return moves
             return [EndPhase()]
         moves = []
+        stranded = self._board.stranded(state.patrols)
         for loc in state.agents:
             if loc in state.acted:
+                continue
+            if loc not in self._board.missions and loc in stranded:
+                # 帰路の断たれた地点の団員は、行動を選べない(実機で1回確認、2026-11-15 ターン10: 医者に団員がいて
+                # 「!」が付き、選んでも右列が空だった)。任務の枠は、帰還できなくても行動できる(1局目で確認)
                 continue
             for slot, action in enumerate(self._actions.get(loc, ())):
                 if self._affordable(state, loc, action):
@@ -214,13 +219,16 @@ class MaquisRules:
     def _capture(self, state: MaquisState, captured: int) -> tuple[int, int]:
         """`captured` 人が捕縛されたあとの (使える団員の数, 監獄の人数)。
 
-        監獄は定員1人: 監獄に1人いる状態で1人が捕縛されると、前の囚人が戻り、使える団員の数は変わらない
-        (実機で2回確認、2026-11-15: ターン6・9。捕縛の無いターンは、囚人は戻らない)。
-        2人以上が同時に捕縛されたときの扱いは未確認なので、従来どおり(全員が引かれる)にする。
+        観測(2026-11-15、とても簡単。捕縛の数 c、捕縛前の監獄の人数 p → 使える団員の数の変化):
+        (c=1, p=0) → -1(4局目 ターン2、2局目 ターン5)、(c=1, p=1) → 0(ターン6・9。前の囚人が戻る)、
+        (c=2, p=0) → -1(3局目 ターン10)。いずれも、監獄の人数は 1。
+        → 監獄は定員1人: 新しく捕縛された団員のうち1人だけが監獄に入り、残りと、前の囚人は戻る。
+        使える団員の数 = 今の数 - c + p + (c - 1)(c ≥ 1 のとき)。
+        **未説明の観測**: 1局目 ターン1(c=2, p=0)は、使える団員が減らなかった(3/3)。条件が違う可能性がある。
         """
-        if captured == 1 and state.prisoners >= 1:
-            return state.agents_total, 1
-        return state.agents_total - captured, state.prisoners + captured
+        if captured <= 0:
+            return state.agents_total, state.prisoners
+        return state.agents_total - captured + state.prisoners + (captured - 1), 1
 
     def burst(self, state: MaquisState, cards: Sequence[PatrolCard]) -> MaquisState:
         """配置の途中で、そのターンの残りの巡回がまとめて出る(実機で5回観測、2026-11-15)。

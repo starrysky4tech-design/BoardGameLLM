@@ -223,8 +223,9 @@ def test_resources_are_capped_at_four() -> None:
     assert s.resources.medicine == 4
 
 
-def test_agent_that_cannot_return_still_acts_but_stays_to_be_captured() -> None:
-    # 観測(1局目 ターン1): 「工場破壊で行動したが帰還できない」。行動の効果は得て、ターン終了時に捕縛される
+def test_apply_of_a_stranded_action_keeps_the_agent_on_the_map() -> None:
+    # `apply` は手の正しさを見ない(合法手は legal_moves)。帰還できない団員が行動した場合の遷移:
+    # 行動の効果は得て、地図に残り、ターン終了時に捕縛される(観測は任務の枠: 1局目 ターン1)
     patrols = frozenset({"black_market", "grocer", "pont_leveque"})  # 医者は戻れない
     s = action_state(("doctor", "field_e", "cafe"), patrols)
     s = RULES.apply(s, Resolve("doctor", 0))
@@ -420,3 +421,30 @@ def test_burst_with_every_agent_captured_is_a_defeat() -> None:
     grocer_first = next(c for c in deck_cards() if c[0] == "grocer")
     after = RULES.burst(s, [grocer_first])
     assert after.defeated
+
+
+def test_stranded_agent_on_an_ordinary_location_has_no_action() -> None:
+    # 観測(2局目 ターン10): 医者に団員がいて「!」(帰路が断たれている)。選んでも右列が空で、行動できなかった
+    patrols = frozenset({"black_market", "black_market_fence", "grocer", "radio_a", "pont_leveque"})
+    s = action_state(("doctor", "field_e"), patrols)
+    assert not any(isinstance(m, Resolve) for m in RULES.legal_moves(s))
+
+
+def test_stranded_mission_slot_can_still_act() -> None:
+    s = action_state(("mission_b",), frozenset({"pont_leveque", "grocer", "pont_du_nord"}))
+    assert Resolve("mission_b", 0) in RULES.legal_moves(s)
+
+
+def test_two_captured_with_an_empty_prison_cost_one_agent() -> None:
+    # 観測(3局目 ターン10→11): 5人のうち、医者と空き部屋(右下)の2人が捕縛され、次のターンは `4/4`、監獄は1人
+    patrols = frozenset({"black_market", "black_market_fence", "grocer", "radio_a", "pont_leveque"})
+    s = replace(
+        initial_state(),
+        phase=Phase.ACTION,
+        unplaced=0,
+        agents_total=5,
+        agents=("cafe", "doctor", "field_e", "field_w", "spare_room_se"),
+        patrols=patrols,
+    )
+    after = RULES.apply(s, EndPhase())
+    assert (after.agents_total, after.prisoners, after.defeated) == (4, 1, False)

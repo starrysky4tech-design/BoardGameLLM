@@ -4,6 +4,8 @@
 補正して使う。山札の画面は開かず、読んだカードを偽の DeckReader で与える(実機で読んだ5枚)。
 """
 
+from dataclasses import replace
+
 import pytest
 from tests.plugins.maquis.support.helpers import (
     FakeDeckReader,
@@ -14,7 +16,7 @@ from tests.plugins.maquis.support.helpers import (
 
 from bglm.core.models import UiKind
 from bglm.plugins.maquis.logic.models import MaquisState, Phase, Resources
-from bglm.plugins.maquis.logic.patrol import full_deck
+from bglm.plugins.maquis.logic.patrol import PatrolDeck, full_deck
 from bglm.plugins.maquis.vision.alignment import shifted_back
 from bglm.plugins.maquis.vision.cards import visible_cards
 from bglm.plugins.maquis.vision.deck_reader import DiscardRead, DiscardsRead
@@ -107,3 +109,21 @@ def test_burst_stops_when_the_discards_cannot_be_read() -> None:
     result = rec.recognize(ScriptedIo([image]), image, turn_12_start())  # type: ignore[arg-type]
     assert result.ui.kind is UiKind.UNKNOWN
     assert "too_few_cards" in result.low_confidence
+
+
+def test_burst_across_a_reshuffle_reads_only_the_cards_drawn_after_it() -> None:
+    # 山札の残りが2枚で5枚引くと、途中で捨札が混ぜ直されて山札が10枚に戻る(実機、2026-11-15)。
+    # 混ぜ直す前の2枚は、山札の残り(多重集合)と分かり、順序は盤と照らして決める。捨札に見えるのは後の3枚
+    need("x_18", "x_19")
+    oldest_two = (BURST_CARDS[4], BURST_CARDS[3])  # 故買屋の巡回、食料品店の巡回
+    previous = replace(turn_12_start(), deck=PatrolDeck.of(list(oldest_two)))
+    reader = FakeDeckReader(
+        DiscardRead(None, 0.0, problem="never"), DiscardsRead(BURST_CARDS[:3], 0.99)
+    )
+    rec = MaquisRecognizer(deck_reader=reader)  # type: ignore[arg-type]
+    image = aligned("x_19")
+    result = rec.recognize(ScriptedIo([image]), image, previous)  # type: ignore[arg-type]
+    assert result.ui.kind is UiKind.PLAYABLE, result.low_confidence
+    assert result.state is not None
+    assert reader.requested == 3  # 捨札に見えるのは、混ぜ直した後の分だけ
+    assert result.state.deck.size() == 7  # 混ぜ直して10枚、3枚引いた
