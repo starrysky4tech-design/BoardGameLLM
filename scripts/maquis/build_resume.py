@@ -1,9 +1,9 @@
 """今の実機の盤と山札から、再開用の状態(step.json の形)を作る。入力は閲覧だけ(盤には触らない)。
 
-使い方: uv run python -m scripts.maquis.build_resume <出力 JSON> <ターン>
+使い方: uv run python -m scripts.maquis.build_resume <出力 JSON> <ターン> [カフェの勧誘の残り(既定 0)]
 前提: 盤が配置フェイズの画面であること(行動フェイズは、行動済みの団員が読めないので拒む)。
 監獄の人数は、盤の「監獄」の団員の有無から 0/1 とする(定員1人の規則)。カフェの勧誘の残りは、
-開始の団員 3 人から増えた分を引いて決める(勧誘は2回まで)。
+手で確かめて渡す(団員の増えた数からの見積もりは、捕縛で誤るため使わない)。
 """
 
 import json
@@ -14,7 +14,7 @@ from bglm.application.game_io import LiveGameIo
 from bglm.application.safety import AbortFlag
 from bglm.cli.wiring import load_config, make_device
 from bglm.plugins.maquis.logic.board import default_board
-from bglm.plugins.maquis.logic.models import START_AGENTS, START_RECRUITS, Phase
+from bglm.plugins.maquis.logic.models import Phase
 from bglm.plugins.maquis.vision.alignment import Alignment
 from bglm.plugins.maquis.vision.board_reading import read_board
 from bglm.plugins.maquis.vision.deck_reader import DeckReader
@@ -22,6 +22,9 @@ from bglm.plugins.maquis.vision.deck_reader import DeckReader
 
 def main() -> int:
     out, turn = Path(sys.argv[1]), int(sys.argv[2])
+    recruits_left = (
+        int(sys.argv[3]) if len(sys.argv) > 3 else 0
+    )  # 手で確かめて渡す(開始人数からの見積もりは誤るため)
     device = make_device(load_config("maquis"))
     alignment = Alignment()
     io = alignment.wrap(LiveGameIo(device, device, AbortFlag().is_set))
@@ -38,7 +41,6 @@ def main() -> int:
     print("山札:", pile.problem, len(pile.cards), "枚", pile.cards)
     if pile.problem is not None:
         return 1
-    recruits_left = max(0, START_RECRUITS - (rd.agents_total - START_AGENTS))
     state = {
         "turn": turn,
         "phase": rd.phase.value,
