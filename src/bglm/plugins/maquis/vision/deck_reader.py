@@ -25,7 +25,7 @@ CLOSE_TRIES = 4
 WAIT_SEC = 0.7
 SCROLL_WAIT_SEC = 1.0  # スクロールの慣性が止まるまでの待ち
 MAX_SWIPES_PER_CARD = 4  # 1枚読むのに、スワイプを何回まで許すか
-STALL_LIMIT = 3  # 新しいカードが見つからないスワイプが続いたら、端とみなす
+STALL_LIMIT = 5  # 新しいカードが見つからないスワイプが続いたら、端とみなす(端では何も見えないので、待つ回数を増やしても誤読しない)
 MAX_REWINDS = 8  # 先頭へ戻すスワイプの上限
 OPEN_SETTLE_SEC = 1.5  # 画面を閉じた後、描画が収まるまでの待ち(山札を開く前)
 MAX_DECK_SWIPES = 30  # 山札を読むスワイプの上限
@@ -130,18 +130,13 @@ class DeckReader:
         return DiscardsRead(tuple(cards), confidence, problem)
 
     def _scroll_to_start(self, io: GameIo) -> None:
-        """捨札のスクロールを先頭へ戻す。画面を閉じても位置が残る(実機で確認)。右へ速くスワイプし、
-        画面が変わらなくなったら止める(慣性で大きく動くので、数回で端に着く)。"""
+        """捨札のスクロールを先頭へ戻す。画面を閉じても位置が残る(実機で確認)。右へ速くスワイプを固定回数
+        繰り返す(端で止まるので、回数は多めでよい)。画面の差で止めると、背景が同じクリーム色のため、動いて
+        いても早く止まってしまう(実機で、戻りきらず2枚しか読めなかった、2026-11-16)。"""
         start, end, ms = layout.DISCARD_REWIND
-        previous = io.capture().image
         for _ in range(MAX_REWINDS):
             io.perform(Drag(Point(*start), Point(*end), ms))
             self._sleep(SCROLL_WAIT_SEC)
-            current = io.capture().image
-            diff = float(np.mean(np.abs(current.astype(int) - previous.astype(int))))
-            if diff < SAME_SCREEN_DIFF:
-                return
-            previous = current
 
     def read_deck_pile(self, io: GameIo) -> DiscardsRead:
         """山札の残り(左のパネル)を、左から順に全部読む(閲覧のみ)。山札の中身は多重集合として扱える
@@ -207,16 +202,8 @@ class DeckReader:
         return frame, False
 
     def _rewind_deck(self, io: GameIo) -> None:
-        """山札のパネルを左端へ戻す(右へ速くスワイプし、画面が変わらなくなったら止める)。"""
+        """山札のパネルを左端へ戻す(右へ速くスワイプを固定回数。端で止まる)。"""
         start, end, ms = layout.DECK_REWIND
-        previous = io.capture().image
         for _ in range(MAX_REWINDS):
             io.perform(Drag(Point(*start), Point(*end), ms))
             self._sleep(SCROLL_WAIT_SEC)
-            current = io.capture().image
-            if (
-                float(np.mean(np.abs(current.astype(int) - previous.astype(int))))
-                < SAME_SCREEN_DIFF
-            ):
-                return
-            previous = current
