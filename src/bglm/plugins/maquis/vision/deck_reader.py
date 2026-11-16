@@ -82,6 +82,19 @@ class DeckReader:
             return DiscardRead(None, confidence, problem="unreadable_card")
         return DiscardRead(card, confidence)
 
+    def read_discards_stable(self, io: GameIo, count: int) -> DiscardsRead:
+        """捨札を、先頭へ戻し直して読むのを2回続けて繰り返し、同じ一覧になったものだけ採る。
+        戻しが足りず途中から読んだ回は、一覧が変わるので採らない。最大 DECK_READ_TRIES 回。"""
+        last: DiscardsRead | None = None
+        for _ in range(DECK_READ_TRIES):
+            current = self.read_discards(io, count)
+            if current.problem not in (None, "too_few_cards"):
+                return current
+            if last is not None and last.cards == current.cards:
+                return current
+            last = current
+        return DiscardsRead((), 0.0, problem="discards_unstable")
+
     def read_discards(self, io: GameIo, count: int) -> DiscardsRead:
         """捨札の先頭から `count` 枚を、新しい順に読む(山札の画面を開き、左へスクロールしながら読み、閉じる)。
 
