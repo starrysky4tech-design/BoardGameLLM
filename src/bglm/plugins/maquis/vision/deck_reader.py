@@ -11,14 +11,12 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 import numpy as np
-from numpy.typing import NDArray
 
 from bglm.core.models import Drag, Frame, Point, Tap
 from bglm.core.protocols import GameIo
 from bglm.plugins.maquis.logic.patrol import PatrolCard
 from bglm.plugins.maquis.vision import layout
 from bglm.plugins.maquis.vision.cards import (
-    border_starts,
     deck_visible_cards,
     read_discard_top,
     visible_cards,
@@ -34,7 +32,10 @@ MAX_SWIPES_PER_CARD = 4  # 1枚読むのに、スワイプを何回まで許す�
 STALL_LIMIT = 5  # 新しいカードが見つからないスワイプが続いたら、端とみなす(端では何も見えないので、待つ回数を増やしても誤読しない)
 MAX_REWINDS = 8  # 先頭へ戻すスワイプの上限
 OPEN_SETTLE_SEC = 1.5  # 画面を閉じた後、描画が収まるまでの待ち(山札を開く前)
-MAX_DECK_SWIPES = 30  # 山札を読むスワイプの上限
+MAX_DECK_SWIPES = 30
+DECK_READ_TRIES = (
+    3  # 山札の読み取りを繰り返す上限(2回続けて一致したものを採る)  # 山札を読むスワイプの上限
+)
 SAME_SCREEN_DIFF = 0.5  # 画面が変わらない(スクロールの端に着いた)とみなす、画素の平均の差
 
 
@@ -145,8 +146,20 @@ class DeckReader:
             self._sleep(SCROLL_WAIT_SEC)
 
     def read_deck_pile(self, io: GameIo) -> DiscardsRead:
-        """山札の残り(左のパネル)を、左から順に全部読む(閲覧のみ)。山札の中身は多重集合として扱える
-        (巡回カードは10枚すべて別のもの)。画面を閉じても位置が残るので、まず左へ戻してから読む。"""
+        """山札の残りを読む。1回の読み取りが揺れる(実機: 3・1・1 枚)ので、2回続けて同じ結果になったものだけ採る。
+        最大 DECK_READ_TRIES 回まで読み直す。一致しなければ `deck_unstable` で止める(推測で採らない)。"""
+        last: DiscardsRead | None = None
+        for _ in range(DECK_READ_TRIES):
+            current = self._read_deck_once(io)
+            if current.problem is not None:
+                return current
+            if last is not None and last.cards == current.cards:
+                return current
+            last = current
+        return DiscardsRead((), 0.0, problem="deck_unstable")
+
+    def _read_deck_once(self, io: GameIo) -> DiscardsRead:
+        """山札の残り(左のパネル)を、左から順に全部読む(閲覧のみ)。画面を閉じても位置が残るので、まず左へ戻してから読む。"""
         frame, opened = self._open(io)
         if not opened:
             return DiscardsRead((), 0.0, problem="deck_not_open")
@@ -217,19 +230,20 @@ class DeckReader:
         self._sleep(WAIT_SEC)
 
     def _rewind_deck(self, io: GameIo) -> bool:
-        """山札のパネルを左端へ戻す。先頭のカードの左枠が基準の位置(`layout.DECK_START_BORDER`)に来るまで、
-        右へ速くスワイプする。来なければ False(先頭が確かめられないので、読まない)。"""
+        """山札のパネルを左端へ戻す。右へ強くスワイプし、続けて1回動かしても画面が変わらなければ端(先頭)とみなす。
+
+        枠の位置による判定は使わない: 途中の位置でも、切れたカードの枠が基準の位置に見えるため(実機で誤判定した)。
+        """
         start, end, ms = layout.DECK_REWIND
+        previous = io.capture().image
         for _ in range(MAX_REWINDS):
-            if _at_deck_start(io.capture().image):
-                return True
             io.perform(Drag(Point(*start), Point(*end), ms))
             self._sleep(SCROLL_WAIT_SEC)
-        return _at_deck_start(io.capture().image)
-
-
-def _at_deck_start(image: NDArray[np.uint8]) -> bool:
-    """山札の先頭のカードの左枠が、基準の位置にあるか(パネルが左端にあるか)。"""
-    lo, hi = layout.DECK_START_BORDER
-    starts = border_starts(image, (470, 1000))
-    return bool(starts) and lo <= starts[0] <= hi
+            current = io.capture().image
+            if (
+                float(np.mean(np.abs(current.astype(int) - previous.astype(int))))
+                < SAME_SCREEN_DIFF
+            ):
+                return True
+            previous = current
+        return False

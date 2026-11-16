@@ -11,7 +11,7 @@ import cv2
 import numpy as np
 from numpy.typing import NDArray
 
-from bglm.plugins.maquis.vision import layout
+from bglm.plugins.maquis.vision import layout  # noqa: F401
 from bglm.plugins.maquis.vision.digits import glyph_mask, normalize_glyph, split_glyphs
 from bglm.toolkit.images import crop, gray, load_image
 

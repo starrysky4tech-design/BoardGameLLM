@@ -14,11 +14,11 @@ from bglm.application.game_io import LiveGameIo
 from bglm.application.safety import AbortFlag
 from bglm.cli.wiring import load_config, make_device
 from bglm.core.models import Point, Tap
-from bglm.plugins.maquis.logic.board import default_board
+from bglm.plugins.maquis.logic.board import Board, default_board
 from bglm.plugins.maquis.logic.models import Phase
 from bglm.plugins.maquis.vision import layout
 from bglm.plugins.maquis.vision.alignment import Alignment
-from bglm.plugins.maquis.vision.board_reading import read_board
+from bglm.plugins.maquis.vision.board_reading import BoardReading, read_board
 from bglm.plugins.maquis.vision.deck_reader import DeckReader
 from bglm.plugins.maquis.vision.screens import ScreenKind, classify_screen
 
@@ -76,7 +76,7 @@ def main() -> int:
     return 0
 
 
-def _safe_spot(board, rd) -> str | None:  # type: ignore[no-untyped-def]
+def _safe_spot(board: Board, rd: BoardReading) -> str | None:
     stranded = board.stranded(rd.patrols)
     taken = set(rd.agents) | set(rd.patrols)
     for loc in board.locations():
