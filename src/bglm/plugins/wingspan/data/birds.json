@@ -245,6 +245,69 @@
       "points": 5, "nest": "platform", "egg_limit": 2, "wingspan_cm": 104, "predator": true,
       "power": {"timing": "when_activated", "kind": "predator_look_top_deck", "params": {"wingspan_under": 100}, "text": "鳥の山の一番上のカードを確認する。その鳥の翼長が100cm未満なら、この鳥の下にその鳥を差し込む。そうでないなら、その鳥を捨て札にする。"},
       "source": "413_now.png"
+    },
+    {
+      "name": "カワアイサ", "name_en": "Common Merganser", "habitats": ["wetland"],
+      "cost": {"foods": ["fish"], "wild": 1, "either": false},
+      "points": 5, "nest": "cavity", "egg_limit": 4, "wingspan_cm": 86, "predator": true,
+      "power": {"timing": "when_activated", "kind": "predator_roll_cache", "params": {"food": "fish", "count": 1}, "text": "餌箱の外にあるダイスをすべて振る。出目に魚が1つでもあるなら、あなたは魚を1個獲得し、この鳥の上に蓄える。"},
+      "source": "089_wet2.png"
+    },
+    {
+      "name": "キガシラムクドリモドキ", "name_en": "Yellow-headed Blackbird", "habitats": ["wetland"],
+      "cost": {"foods": ["invertebrate", "seed"], "wild": 0, "either": false},
+      "points": 4, "nest": "bowl", "egg_limit": 3, "wingspan_cm": 38,
+      "power": {"timing": "when_activated", "kind": "tuck_from_hand_then_lay", "params": {"lay": 1}, "text": "あなたは自分の手札から鳥カードを1枚選び、この鳥の下に差し込んでもよい。そうしたなら、この鳥は卵を1個産卵し、この鳥の上に置く。"},
+      "source": "159_tuck.png"
+    },
+    {
+      "name": "ムナジロゴジュウカラ", "name_en": "White-breasted Nuthatch", "habitats": ["forest"],
+      "cost": {"foods": ["invertebrate", "seed"], "wild": 0, "either": true},
+      "points": 2, "nest": "cavity", "egg_limit": 3, "wingspan_cm": 28,
+      "power": {"timing": "when_activated", "kind": "gain_supply_cache", "params": {"food": "seed", "count": 1}, "text": "あなたは共通在庫から種を1個獲得し、この鳥の上に蓄える。"},
+      "source": "111_play_nut.png"
+    },
+    {
+      "name": "ドングリキツツキ", "name_en": "Acorn Woodpecker", "habitats": ["forest"],
+      "cost": {"foods": ["seed", "seed", "seed"], "wild": 0, "either": false},
+      "points": 5, "nest": "cavity", "egg_limit": 4, "wingspan_cm": 46,
+      "power": {"timing": "when_activated", "kind": "unverified", "params": {}, "text": "(能力の文面は未確認。帯の色だけ画像で確認)"},
+      "source": "173b.png"
+    },
+    {
+      "name": "ノドジロハリオアマツバメ", "name_en": "White-throated Swift", "habitats": ["forest"],
+      "cost": {"foods": ["invertebrate"], "wild": 0, "either": false},
+      "points": 2, "nest": "cavity", "egg_limit": 3, "wingspan_cm": 31,
+      "power": {"timing": "when_activated", "kind": "unverified", "params": {}, "text": "(能力の文面は未確認。帯の色だけ画像で確認)"},
+      "source": "173b.png"
+    },
+    {
+      "name": "アレチノスリ", "name_en": "Ferruginous Hawk", "habitats": ["grassland"],
+      "cost": {"foods": ["invertebrate", "rodent"], "wild": 0, "either": false},
+      "points": 5, "nest": "platform", "egg_limit": 2, "wingspan_cm": 130,
+      "power": {"timing": "when_activated", "kind": "unverified", "params": {}, "text": "(能力の文面は未確認。帯の色だけ画像で確認)"},
+      "source": "173b.png"
+    },
+    {
+      "name": "クロコンドル", "name_en": "Black Vulture", "habitats": ["forest"],
+      "cost": {"foods": [], "wild": 0, "either": false},
+      "points": 2, "nest": "cavity", "egg_limit": 1, "wingspan_cm": 150,
+      "power": {"timing": "between_turns", "kind": "unverified", "params": {}, "text": "(能力の文面は未確認。帯の色だけ画像で確認)"},
+      "source": "173b.png"
+    },
+    {
+      "name": "マミジロコガラ", "name_en": "Mountain Chickadee", "habitats": ["forest"],
+      "cost": {"foods": ["invertebrate", "seed"], "wild": 0, "either": true},
+      "points": 2, "nest": "cavity", "egg_limit": 3, "wingspan_cm": 23,
+      "power": {"timing": "when_activated", "kind": "unverified", "params": {}, "text": "(能力の文面は未確認。帯の色だけ画像で確認)"},
+      "source": "173b.png"
+    },
+    {
+      "name": "クサチヒメドリ", "name_en": "Savannah Sparrow", "habitats": ["grassland"],
+      "cost": {"foods": ["invertebrate", "seed"], "wild": 0, "either": true},
+      "points": 2, "nest": "ground", "egg_limit": 3, "wingspan_cm": 18,
+      "power": {"timing": "none", "kind": "", "params": {}, "text": "(帯が無いので、能力なしと読んだ)"},
+      "source": "025_opp_board.png"
     }
   ]
 }

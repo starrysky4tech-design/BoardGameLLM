@@ -62,14 +62,14 @@ def test_read_rows_stops_at_first_empty_slot_and_marks_unknown_cards() -> None:
     for column in range(3):
         put_card(image, F, column)
 
-    names = {name_rect(F, 0): "コマツグミ", name_rect(F, 1): "ドングリキツツキ"}
+    names = {name_rect(F, 0): "コマツグミ", name_rect(F, 1): "イナゴヒメドリ"}
 
     def fake_reader(_image: np.ndarray, box: tuple[int, int, int, int]) -> list[str]:
         return [names.get(box, "")]
 
     rows = read_rows(image, fake_reader, BIRDS)
     assert [s.name for s in rows[F]] == ["コマツグミ", UNKNOWN_CARD, UNKNOWN_CARD]
-    assert rows[F][1].text == "ドングリキツツキ"  # 表に無い札は、読んだ文字列を記録に残す
+    assert rows[F][1].text == "イナゴヒメドリ"  # 表に無い札は、読んだ文字列を記録に残す
     assert rows[G] == [] and rows[W] == []
 
 
@@ -106,9 +106,9 @@ def test_real_screen_reads_both_birds() -> None:
 
 @needs_real
 def test_real_screen_marks_cards_missing_from_the_table_as_unknown() -> None:
-    # 131_mat.png: 森林にムナジロゴジュウカラ(表に無い)とヒガシハイエボシガラ、草原にオウゴンヒワ、湿地にヒメウタスズメ
+    # 131_mat.png: 森林にムナジロゴジュウカラとヒガシハイエボシガラ、草原にオウゴンヒワ、湿地にヒメウタスズメ
     image = cv2.imread(str(DATA / "131_mat.png"))
     rows = read_rows(image, japanese_reader(), BIRDS)
-    assert [s.name for s in rows[F]] == [UNKNOWN_CARD, "ヒガシハイエボシガラ"]  # 表に無い札は ?
+    assert [s.name for s in rows[F]] == ["ムナジロゴジュウカラ", "ヒガシハイエボシガラ"]
     assert [s.name for s in rows[G]] == ["オウゴンヒワ"]
     assert [s.name for s in rows[W]] == ["ヒメウタスズメ"]

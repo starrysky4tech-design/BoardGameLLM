@@ -31,10 +31,10 @@ def test_ocr_misreads_are_folded(ocr: str, expected: str | None) -> None:
 
 
 def test_unknown_card_is_not_forced_onto_a_similar_known_card() -> None:
-    # 表に無い札(ムナジロゴジュウカラ、ドングリキツツキ)を、似た名前の札へ当てはめない
-    assert match_name("ムナジロゴジュウカラ", NAMES) is None
-    assert match_name("ドングリキツツキ", NAMES) is None
-    assert match_name("ドングリキツソキ", NAMES) is None  # その OCR の誤読も
+    # 表に無い札(イナゴヒメドリ、オオミチバシリ)を、似た名前の札へ当てはめない
+    assert match_name("イナゴヒメドリ", NAMES) is None
+    assert match_name("オオミチバシリ", NAMES) is None
+    assert match_name("オオミチパシリ", NAMES) is None  # その OCR の誤読も
 
 
 def test_empty_or_symbol_only_text_is_not_a_name() -> None:
