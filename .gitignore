@@ -13,3 +13,5 @@ __pycache__/
 .coverage
 # 端末のシリアルを直書きした作業用(正式なコードではない)
 scratchpad_*
+# Claude Code の個人設定(権限の許可リスト)
+.claude/settings.json
