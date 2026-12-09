@@ -1,0 +1,24 @@
+{
+  "name": "calamity_market",
+  "sources": [
+    "ルールブック(Galakta 2013) p.3 の A 面の盤の図(通り・屋根・初期配置)",
+    "実機の取得画像 datasets/raw/kna/feasibility/g_004.png(王・騎士7・市民12の初期位置と城門2か所が図と一致)"
+  ],
+  "legend": {".": "street", "R": "rooftop", "G": "street (castle gate)"},
+  "rows": [
+    "RRRRR..RRR",
+    "RRRRR..RRR",
+    "R.G......R",
+    "R.........",
+    "RG...RR...",
+    ".....RR...",
+    "RR...RR...",
+    "RR...RR...",
+    "RR........",
+    "RR........"
+  ],
+  "king": [9, 9],
+  "knights": [[3, 1], [0, 3], [8, 7], [7, 8], [8, 8], [9, 8], [8, 9]],
+  "citizens": [[7, 1], [1, 2], [4, 3], [6, 3], [2, 5], [5, 5], [7, 5], [9, 5], [1, 7], [5, 7], [3, 8], [5, 9]],
+  "total_rounds": 15
+}

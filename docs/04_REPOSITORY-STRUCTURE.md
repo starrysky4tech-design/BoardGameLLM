@@ -279,6 +279,14 @@ scripts/
 | `maquis/logic/board.py` | 地点と道、隠れ家への到達判定(`reachable_from_hideout`)、帰還不可の地点(`stranded`) |
 | `maquis/logic/patrol.py` | 巡回カードの山札(残りの多重集合。橙の数字 = ①がその地点の残り枚数) |
 | `maquis/data/board.json`、`patrol_cards.json` | 地点・道と巡回カード10枚(実機の画面から。出典は各ファイルの `_source`) |
+| `kna/logic/models.py`、`board.py`、`shove.py`、`rules.py` | King & Assassins の状態と手、盤、押し、`Rules`(両陣営) |
+| `kna/logic/tracking.py` | 相手の手番の前後で市民の個体を対応づける(見た目の似かたと AP の制約。僅差なら失敗) |
+| `kna/logic/strategy.py`、`evaluation.py`、`belief.py`、`deck.py`、`threat.py`、`simulation.py` | 手番内のビーム探索と評価、暗殺者の候補、山札、自己対戦 |
+| `kna/vision/screens.py`、`layout.py` | 画面の種類と行動ボタンの判別、画面の座標 |
+| `kna/vision/pieces.py`、`appearance.py`、`hud.py` | 駒の種類(輪の色)、市民の個体(服の色の分布)、AP・手かせ・ラウンド・王の負傷 |
+| `kna/vision/reading.py`、`recognizer.py`、`describe.py` | 盤1枚の読み取りと前の局面との照合(King 側のみ)、評価用の要素分解 |
+| `kna/vision/executor.py`、`buttons.py`、`memo.py` | King 側の手をタップに変える(選択 → ボタン → チェック → 盤の照合 → 選択の解除)。ボタンと選択の枠の読み取り。AP を使い切った行動の後の局面の引き継ぎ |
+| `kna/data/citizens.json`、`templates/` | 市民の参照の分布と画面のテンプレート。`scripts/kna/build_templates.py` が記録画面から作る |
 | `ssb2/__init__.py` | 大戦略SSB2の `GamePlugin` |
 | `ssb2/logic/models.py` | `Ssb2State`、`Ssb2Move`、`WeaponSpec` など |
 | `ssb2/logic/rules.py` | 大戦略SSB2の `Rules` |

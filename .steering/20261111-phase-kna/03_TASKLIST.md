@@ -50,55 +50,61 @@
   - [ ] 押すの実行、屋根の登り降り、王が城へ出る操作(§4-2〜4)
   - [x] AP の菱形の読み方、手かせの印(ラウンドカードそのものの表示は見当たらない)
   - [x] 相手の手番の表示と所要時間、公開された暗殺者の見た目、王の傷の表示
-  - [ ] 終局の画面(§4-1。終局後のタイトルのダイアログは確認済み)
+  - [x] 終局の画面(王の死亡による負けを確認。§2c。勝ちの画面は RESULT §4-1 に残す)
   - [x] 盤のドラッグ(動かない)、FINISH TURN と重なるマスの押し方(左寄りを押す。FINISH TURN は確認つき)
   - [x] 対局中の歯車の中身(Sound / Music / Resume / Surrender)、HOME と起動し直しで対局が残る
-  - [ ] 市民 12 体の見分けを数値で確かめる(§4-10。服の色は違って見える)
+  - [x] 市民 12 体の見分けを数値で確かめる(服の色の分布で判別できる。`RESULT.md` §2d)
   - [ ] 選択の解除、到達マスの色の違い、ピンチ(§4-5〜7)
 - [ ] Assassin 側で始めたときの流れを確かめる(暗殺者の選び方、自分の暗殺者の印)(§4-9)
 - [ ] Play tutorial と、タイトルの設定の中身を確かめる(§4-13)
-- [ ] Calamity Market の全マス(通り・屋根・城門・初期配置)を表にする。ルールブックの盤の図と見比べ、A 面 / B 面を決める
+- [x] Calamity Market の全マス(通り・屋根・城門・初期配置)を表にする。ルールブックの盤の図と見比べ、A 面 / B 面を決める
 - [ ] ラウンドカード 15 枚の値(暗殺者側・王・騎士の AP、手かせ)を、対局の記録から表にする
-- [ ] `RESULT.md` に Go / No-Go の最終判断を書く
+- [x] `RESULT.md` に Go / No-Go の最終判断を書く
 - [ ] `02_DESIGN.md` の「未確認」を埋め、手の種類と HUD と重なるマスの扱いを確定する。変更があればユーザーの確認を得る
 
 ## フェーズ1: ルールとシミュレータ(logic)
 
-- [ ] `data/boards/calamity_market.json`、`data/round_cards.json`(出典つき)
-- [ ] `logic/models.py`(マス、駒、陣営、手、`KnaState`)
-- [ ] `logic/board.py`(隣接、通り・屋根・城門、登り降りの判定)
-- [ ] `logic/shove.py`(押す。連鎖、禁止の 4 例。p.6)
-- [ ] `logic/rules.py`
-  - [ ] King 側の合法手と適用(王の移動、騎士の移動・登る・降りる、倒す、捕らえる、城へ出る。p.5、p.8)
-  - [ ] Assassin 側の合法手と適用(市民・暗殺者の移動、公開、騎士を倒す、王への攻撃。p.7)
-  - [ ] ラウンドの進行(カードをめくる、AP の配布、手かせ、`FinishTurn`)と勝敗 4 種(p.8)
-  - [ ] `diff`(自分の行動は全比較、`FinishTurn` の後は待ちの印)
-- [ ] `logic/deck.py`(残りの多重集合)
-- [ ] ユニットテスト(期待値はルールブックから手で作り、ページを書く)
-- [ ] `logic/simulation.py`(無作為の方針で両陣営を動かし、固定シードで完走)
-- [ ] `logic/belief.py`(暗殺者の候補の組と更新)
-- [ ] `logic/evaluation.py`、`data/strategy.toml`
+- [x] `data/boards/calamity_market.json`、`data/round_cards.json`(出典つき。カードは観測した分だけで、15枚の内訳はフェーズ0の残り)
+- [x] `logic/models.py`(マス、駒、陣営、手、`KnaState`)
+- [x] `logic/board.py`(隣接、通り・屋根・城門、登り降りの判定)
+- [x] `logic/shove.py`(押す。連鎖、禁止の 4 例。p.6)
+- [x] `logic/rules.py`
+  - [x] King 側の合法手と適用(王の移動、騎士の移動・登る・降りる、倒す、捕らえる、城へ出る。p.5、p.8)
+  - [x] Assassin 側の合法手と適用(市民・暗殺者の移動、公開、騎士を倒す、王への攻撃。p.7)
+  - [x] ラウンドの進行(カードをめくる、AP の配布、手かせ、`FinishTurn`)と勝敗 4 種(p.8)
+  - [x] `diff`(自分の行動は全比較、`FinishTurn` の後は待ちの印)
+- [x] `logic/deck.py`(残りの多重集合)
+- [x] ユニットテスト(期待値はルールブックから手で作り、ページを書く)
+- [x] `logic/simulation.py`(無作為の方針で両陣営を動かし、固定シードで完走)
+- [x] `logic/belief.py`(暗殺者の候補の組と更新)
+- [x] `logic/evaluation.py`、`data/strategy.toml`
 - [ ] `logic/strategy.py`(手番内のビーム探索 + 無作為化した試行)。自己対戦で、無作為の方針より勝率が高いことを確かめる
-- [ ] `logic/tracking.py`(相手の手番の前後の個体の対応づけ)とテスト
+  - [x] King 側: 実装し、自己対戦で無作為の方針より強いことを確認(20局で、無作為の暗殺者に18勝。無作為の King は同じ相手に1勝)
+  - [ ] Assassin 側: 実装済みだが弱い(無作為の King に20局19勝。無作為の暗殺者も19勝なので差が無い。勝ちのほとんどはラウンド切れ)
+- [x] `logic/tracking.py`(相手の手番の前後の個体の対応づけ)とテスト
 
 ## フェーズ2: 認識(vision)
 
-- [ ] `scripts/kna/` に素材の収集とテンプレート作成の道具を作る
-- [ ] `vision/layout.py`(格子、HUD、ボタン、禁止領域)。複数の対局の画像で、真上の視点の位置が同じことを確かめる
-- [ ] `vision/screens.py`、`vision/camera.py`
-- [ ] `vision/pieces.py`(輪の色での種類、見た目での個体)
-- [ ] `vision/hud.py`(AP、手かせ、ラウンド数、王の傷、手番)
-- [ ] `vision/board_reading.py`、`vision/recognizer.py`(前の状態との照合、緑のマスと合法手の照合)
-- [ ] 評価セット(手ラベル 30 画面以上)を作り、要素単位の正答率を測る(`RecognitionDescriber`)
+- [x] `scripts/kna/` に素材の収集とテンプレート作成の道具を作る
+- [x] `vision/layout.py`(格子、HUD、ボタン、禁止領域)。複数の対局の画像で、真上の視点の位置が同じことを確かめる
+- [x] `vision/screens.py`、~~`vision/camera.py`~~(視点を戻す入力は1回のタップだけなので `recognizer.py` に置いた)
+- [x] `vision/pieces.py`(輪の色での種類、見た目での個体)
+- [x] `vision/hud.py`(AP、手かせ、ラウンド数、王の傷、手番)
+- [x] `vision/reading.py`、`vision/recognizer.py`(前の状態との照合)
+- [ ] 緑のマスと合法手の照合(今回は未実装。行動の後の盤と予測の突き合わせで足りた)
+- [x] 自分の行動の前後の照合を、実機で確かめる(52手で差異0件。`RESULT.md` §2e)
+- [x] 評価セット(手ラベル 30 画面以上)を作り、要素単位の正答率を測る(`RecognitionDescriber`)
 
 ## フェーズ3: 操作と組み込み
 
-- [ ] `vision/executor.py`(選択 → 緑の確認 → 行き先 → 結果の確認。禁止領域と HUD の領域の拒否)
-- [ ] `plugins/kna/__init__.py`(`create_plugin`)、`config/kna.toml`
-- [ ] 記録画面でのドライランとリプレイの統合テスト
-- [ ] 実機で 1 行動ずつ(`scripts.common.step_once --game kna`)。King 側の各行動を 1 回ずつ確かめる
-- [ ] 実機で 1 ゲームを通す。止まった原因を直す
-- [ ] KPI を測る(完走率、勝率、1 手の時間、共通基盤の変更行数)。King 側、Calamity Market
+- [x] `vision/executor.py`(選択 → 行き先 → ボタン → チェック → 結果の確認 → 選択の解除。タップは盤の上と手番終了のボタンだけ)
+  - [ ] 禁止領域のタップを拒否する明示のテスト(タップ先は盤の領域と決まった座標に限っている)
+- [x] `plugins/kna/__init__.py`(`create_plugin`)、`config/kna.toml`(executor は入力を送らない仮のもの)
+- [x] 記録画面での executor のテスト(`test_executor.py`。実機の1操作の記録を順に流す)
+- [ ] ドライランとリプレイの統合テスト
+- [x] 実機で 1 行動ずつ(`scripts.common.step_once --game kna --execute`)。移動・登り降り・押す・捕らえる・倒す・手番終了を確かめた(§2e)
+- [x] 実機で 1 ゲームを通す(King の勝ち、R13)。止まった原因(向きのずれ、画面変化の判定、ラウンド数字)を直した
+- [ ] KPI を測る(完走率、勝率、1 手の時間、共通基盤の変更行数)。1局では測れないので、複数局で。共通基盤の変更は 0 行
 
 ## フェーズ4: Assassin 側と Shadow Alleys
 
@@ -113,7 +119,7 @@
 
 ## フェーズ6: ドキュメント更新
 
-- [ ] `docs/04_REPOSITORY-STRUCTURE.md` の「実装ファイル一覧」と構成図に `kna` を追記する
+- [ ] `docs/04_REPOSITORY-STRUCTURE.md` の「実装ファイル一覧」と構成図に `kna` を追記する(一覧は追記済み。構成図は未)
 - [ ] `docs/02_FUNCTIONAL-DESIGN.md`、`docs/06_GLOSSARY.md` に、King & Assassins の分を追記する(必要な範囲)
 - [ ] `CLAUDE.md` の「実機の操作」に、King & Assassins の注意(禁止の領域、視点)を足す
 - [ ] 実装後の振り返り(このファイルの下部に記録)

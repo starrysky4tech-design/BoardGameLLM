@@ -1,0 +1,11 @@
+{
+  "note": "15枚の内訳は未確定。min_count は、1局の中で同じ値を見た回数の最大(少なくともこの枚数がある)。残りは自己対戦で観測値を繰り返して埋める(deck.provisional_deck)",
+  "complete": false,
+  "observed": [
+    {"assassin_ap": 5, "king_ap": 1, "knight_ap": 6, "cuffs": true, "min_count": 3, "source": "実機 2026-11-11 の1局目 R1/R3/R4"},
+    {"assassin_ap": 4, "king_ap": 1, "knight_ap": 5, "cuffs": false, "min_count": 2, "source": "実機 2026-12-09 R2/R5"},
+    {"assassin_ap": 4, "king_ap": 1, "knight_ap": 5, "cuffs": true, "min_count": 1, "source": "ルールブック p.4 の図、実機 2026-12-09 R1"},
+    {"assassin_ap": 4, "king_ap": 2, "knight_ap": 7, "cuffs": false, "min_count": 1, "source": "実機 2026-11-11 の1局目 R2"},
+    {"assassin_ap": 5, "king_ap": 2, "knight_ap": 7, "cuffs": false, "min_count": 1, "source": "実機 2026-11-11 の2局目 R1"}
+  ]
+}

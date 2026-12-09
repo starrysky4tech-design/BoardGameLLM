@@ -1,0 +1,19 @@
+# 評価の重み(初期値。自己対戦で調整する)
+[king]
+beam_width = 24
+death = 1000.0          # この手番の後に王が死にうる候補の割合
+wound = 120.0           # 受けうる傷の期待値
+wounded = 200.0         # すでに受けた傷
+distance = 14.0         # 城まで残りの AP
+knight = 12.0           # 残っている騎士
+removed = 90.0          # 除いた暗殺者の期待値
+escort = 3.0            # 王の周りの騎士
+
+[assassin]
+beam_width = 24
+wound = 400.0
+distance = 10.0         # 王が城まで残している AP(遠いほどよい)
+knight = 25.0           # 倒した騎士
+approach = 8.0          # 暗殺者が王に迫る近さ
+exposed = 90.0          # 騎士に倒されうる公開済みの暗殺者
+revealed = 15.0         # 公開した数(隠しておく価値)
