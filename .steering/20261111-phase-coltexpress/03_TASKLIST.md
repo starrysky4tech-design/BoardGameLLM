@@ -89,20 +89,20 @@
 
 ## フェーズ2: 認識(vision)
 
-- [ ] `scripts/coltexpress/` に素材の収集とテンプレート作成の道具を作る(`shot.py`、`montage.py` は作成済み)
-- [ ] `vision/layout.py`(固定の領域、ボタン、禁止領域)
-- [ ] `vision/screens.py`
-- [ ] `vision/hud.py`(弾、略奪品の数、所持金、手番、スタートプレイヤー)、`vision/turn_track.py`
-- [ ] `vision/hand.py`、`vision/played_cards.py`
-- [ ] `vision/train_view.py`(車両の検出と座標系)、`vision/tokens.py`(盗賊・保安官・略奪品)
-- [ ] `vision/prompts.py`(選択の印)
-- [ ] `vision/recognizer.py`(相手の進行の追跡、前の状態との照合、印と合法な選択肢の照合)
-- [ ] 評価セット(手ラベル 30 画面以上)を作り、要素単位の正答率を測る(`RecognitionDescriber`)
+- [x] `scripts/coltexpress/` に素材の収集とテンプレート作成の道具を作る(`shot.py`、`montage.py`、`build_templates.py`)
+- [x] `vision/layout.py`(固定の領域、ボタン、禁止領域) — 領域と横ずれの検出、ボタン(基準の左端 351 の座標。送る側が offset を足す)、画面の種類ごとの禁止領域 `forbidden_at` まで作成。ボタン座標は RESULT.md の値からの換算で、実機で押して確かめるのはフェーズ 3
+- [x] `vision/screens.py`
+- [x] `vision/hud.py`(弾、略奪品の数、所持金、手番、スタートプレイヤー)、`vision/turn_track.py` — `turn_track.py`(ラウンドカード、今のターン、ラウンド番号とフェイズ)と `hud.py`(丸ごとのキャラクター・手番・弾・財布・宝石、スタートプレイヤーと向き、自分の所持金)は完了。3 人の対局の丸の配置、金庫の表示、8 と 9 の数字は未観測で対象外
+- [x] `vision/hand.py`、`vision/played_cards.py` — `hand.py`(山ごとの種類と枚数、拡大中の検出)は完了。弾のカードは見た目が未確認で対象外。`played_cards.py` は実行フェイズの解決中のカード(種類と持ち主)まで完了。計画フェイズの山の一番上は、傾き・重なり・下のカードの縁の色の混ざりで信頼できないので読まない(出たカードの数は手番の進みで数え、中身は不明とする)
+- [ ] `vision/train_view.py`(車両の検出と座標系)、`vision/tokens.py`(盗賊・保安官・略奪品) — **保留**。記録画面の確認で、列車全体が映るのは屋根の移動を選ぶ場面(p0_144・145・157)だけで、他は 1〜3 両しか映らず、倍率も場面で変わる。単一の画面から位置を読む方式は成り立たず、記録が 1 局分では検証にならない。盤面の位置は追跡から得て、画面は上段の数・ターン・手札・選択の印で検算する(`recognizer.py`)。実機で追跡との食い違いが実際に出たら、その画面を記録して作る
+- [x] `vision/prompts.py`(選択の印) — 宝石と金庫の印は未観測で「種類不明」になる。黒(ジャンゴ)と白(ゴースト)の相手は色で読まない
+- [x] `vision/recognizer.py`(相手の進行の追跡、前の状態との照合、印と合法な選択肢の照合) — 画面 1 枚の読み取り(`read_frame`)と、追跡との照合(`check`)まで。相手の進行を待つ処理(`toolkit/waiting.poll`)と、状態を進める部分は、フェーズ3の `step_once` で組む
+- [x] 評価セット(手ラベル 36 画面。`datasets/eval/coltexpress`、git 管理外)を作り、要素単位の正答率を測る(`vision/describe.py`、`scripts/coltexpress/eval_recognition.py`。結果は全要素 100%。手の山は 2 件のみ確認済みで、枚数が 2 の山は目視が難しく未ラベル。`RecognitionDescriber` への接続はプラグイン組み立て(フェーズ 3)で行う)
 
 ## フェーズ3: 操作と組み込み
 
-- [ ] 共通の接続にドラッグ(swipe)の口があるかを確かめる。無ければインターフェースの不足として記録し、扱いをユーザーに確認する
-- [ ] `vision/executor.py`(ドラッグ、タップ、結果の確認、禁止領域の拒否)
+- [x] 共通の接続にドラッグ(swipe)の口があるかを確かめる — `Drag` が `InputAction` にあり、`adb_device` が swipe で送る。不足なし
+- [x] `vision/executor.py`(ドラッグ、タップ、結果の確認、禁止領域の拒否) — 記録画面と模擬の窓口でテスト済み。実機では未確認(印の左右と車両番号の対応、車内の移動の印、宝石・金庫の印は実機で確かめる)。ゴーストの裏向きは未実装
 - [ ] `plugins/coltexpress/__init__.py`(`create_plugin`)、`config/coltexpress.toml`
 - [ ] `scripts/coltexpress/` に対局の開始と終局後の後始末の道具を作る
 - [ ] 記録画面でのドライランとリプレイの統合テスト
