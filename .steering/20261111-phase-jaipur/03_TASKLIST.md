@@ -56,14 +56,14 @@
 
 ## フェーズ1: logic(実機が要らない)
 
-- [ ] `rollout.py` の葉の評価の出所を確かめ、流用するかを決めて `01` の表に書く
-- [ ] `data/ruleset.json`(枚数、トークンの値、上限。出典つき)と `logic/ruleset.py`
-- [ ] `logic/models.py`、`actions.py`、`engine.py`(写して直す。デコンパイル結果への参照を消し、根拠を付け直す)
-- [ ] `logic/knowledge.py`(追跡と不変条件)
-- [ ] ユニットテスト: 4 種の手、売却、ラウンドの終了、勝者、マッチ(期待値はルールの記述から。出典つき)
-- [ ] ユニットテスト: 追跡と全情報の視点の一致(無作為の 1000 マッチ)
-- [ ] `logic/determinize.py`、`rollout.py`、`ismcts.py`、`strategy.py` とテスト
-- [ ] `logic/simulation.py`: 固定シードの自己対戦の完走、探索が無作為の方針に勝ち越すこと
+- [x] `rollout.py` の葉の評価の出所を確かめ、流用するかを決めて `01` の表に書く(`BoardGameAI` 自身の設計。デコンパイル参照なし。流用し、数値は「仮」。得点差の補正を足した)
+- [x] `data/ruleset.json`(枚数、トークンの値、上限。出典つき)と `logic/ruleset.py`(公開ルールの記述から。ページ番号は未照合、アプリ独自の3点は `unverified`)
+- [x] `logic/models.py`、`actions.py`、`engine.py`(写して直す。デコンパイル結果への参照を消し、根拠を付け直す)
+- [x] `logic/knowledge.py`(追跡と不変条件)
+- [x] ユニットテスト: 4 種の手、売却、ラウンドの終了、勝者、マッチ(期待値はルールの記述から。出典つき)
+- [x] ユニットテスト: 追跡と全情報の視点の一致(無作為の 1000 マッチ。テストは300、1000 は 2026-12-09 に別途実行して一致)
+- [x] `logic/determinize.py`、`rollout.py`、`ismcts.py`、`strategy.py` とテスト
+- [x] `logic/simulation.py`: 固定シードの自己対戦の完走、探索が無作為の方針に勝ち越すこと(30 反復で無作為に 20/20、100 反復でプレイアウト方策に 20/24)
 - [ ] `logic/inference.py`(相手の手の推定)とテスト
 - [ ] `logic/bar_text.py`(バーの文言 ↔ 手)とテスト
 - [ ] `logic/rules.py`(`legal_moves`・`apply`・`diff`・`outcome`)とテスト
@@ -107,3 +107,11 @@
 ---
 
 ## 実装後の振り返り
+## 作業メモ(2026-12-09 フェーズ1 logic の途中経過)
+
+- 実装済み: `ruleset`、`models`、`actions`、`engine`、`knowledge`、`determinize`、`rollout`、`ismcts`、`strategy`、`simulation`(`plugins/jaipur/logic/`)。テスト 62 件(`tests/plugins/jaipur/unit/logic/`)
+- 未実装(フェーズ1の残り): `inference.py`、`bar_text.py`、`rules.py`。いずれも `JaipurState`・`UiPhase`(vision と実機の観測で決まる)や、未確認の交換・ラクダの操作の文言に依存するので、`RESULT.md` §3 を埋めてから
+- 自己対戦で見つけた不具合: 勝ちが確定的な局面で、探索が交換を繰り返してラウンドが終わらず、手数の上限(300)に達した。ラウンド終了時の得点差を小さな重み(`margin_weight` 0.05)で値に混ぜて解消(`ismcts.py`)
+- 速度: 探索は約 330 反復/秒。持ち時間 5 秒で約 1600 反復
+- 未確認のルール 3 点(次ラウンドの先手、ラクダトークンを同点判定に数えるか、完全な同点の勝者)は `ruleset.json` の `unverified` に仮の値で置いた。実機で確かめる
+- `.\scripts\check.ps1` は King & Assassins の整形(`kna/vision/executor.py` ほか)で失敗する。今回の変更の外

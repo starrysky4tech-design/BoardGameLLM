@@ -1,0 +1,7 @@
+# 探索の設定。範囲は strategy.py(THINK_SEC_RANGE)と ismcts.py(C_UCT_MAX)が検証する。
+# 値はいずれも(仮)。自己対戦と実機の勝率で決め直す。
+think_sec = 5.0          # 1 手の持ち時間(秒)
+c_uct = 0.7              # UCT の探索項の係数
+rollout_epsilon = 0.1    # プレイアウトに混ぜる無作為の割合
+leaf_eval = "rollout"    # rollout / heuristic / mixed
+margin_weight = 0.05    # ラウンド終了時の得点差を値に混ぜる割合(0〜0.4)。勝ちが確定的な局面での停滞を防ぐ

@@ -84,7 +84,7 @@ Android 版「Jaipur」(`com.meepletouch.jaipur` 1.4)の SOLO(対 CPU)を自動�
 |---|---|---|
 | `game/types.py`、`actions.py`、`state.py`、`view.py`、`tracker.py`、`search_state.py`、`engine.py` | 写して `plugins/jaipur/logic/` に合わせて直す | 標準ライブラリだけで、画面に依存しない。`cpu/` を import していない |
 | `ai/determinize.py`、`ai/ismcts.py`、`game/rollout.py` のプレイアウト | 同上 | 同上 |
-| `game/rollout.py` の `heuristic_round_win_probability`(葉の評価) | **出所を確かめてから決める** | 移植 CPU の評価関数に由来するなら流用しない(プレイアウトだけで始める) |
+| `game/rollout.py` の `heuristic_round_win_probability`(葉の評価) | **流用する(2026-12-09 決定)** | `BoardGameAI` 自身の設計(docs/02)で、デコンパイル参照を含まない。数値(しきい値、尺度、ボーナスの見込み)は経験的で「仮」 |
 | `game/rules.py`(アプリの XML を読む)、`assets/jaipur/STANDARD.xml` | 流用しない。枚数とトークンの値は、ルールの記述から自前の JSON に書く | XML はアプリの資産 |
 | `cpu/`(移植 CPU) | **流用しない** | デコンパイル結果からの移植。公開できない |
 | 写したコードの中の、デコンパイル結果への参照(`c/af.java:…` など)と、それだけが根拠の仕様 | 参照を消し、実機の観測かルールの記述で根拠を付け直す。付け直せないものは「未確認」とする | 同上 |
