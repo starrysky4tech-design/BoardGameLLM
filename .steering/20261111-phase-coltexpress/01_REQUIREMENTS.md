@@ -1,5 +1,7 @@
 # 要求内容
 
+> **承認**: 2026-12-09(ユーザー)
+
 ## 概要
 
 Android 版「Colt Express」(Asmodee Digital)を自動でプレイするプラグイン `coltexpress` を追加する。Kahuna・Hive と同じ共通基盤(認識 → 思考 → 操作のループ、安全装置、ログ、リプレイ、評価)の上に、`plugins/coltexpress/` を書き足す形で作る。

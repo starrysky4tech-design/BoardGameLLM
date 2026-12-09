@@ -1,0 +1,10 @@
+{
+  "source": "客車の床の略奪品(実機で観測)。客車は 6 枚(p.2)だが、観測できたのは 5 種類。6 種類目は未観測なので入れない",
+  "cars": [
+    {"id": "p4j1", "purses": 4, "jewels": 1, "seen": "p0_010, p0_112"},
+    {"id": "p3j1", "purses": 3, "jewels": 1, "seen": "p0_112"},
+    {"id": "p1j1", "purses": 1, "jewels": 1, "seen": "p0_119"},
+    {"id": "p3", "purses": 3, "jewels": 0, "seen": "p0_023, p0_116"},
+    {"id": "j3", "purses": 0, "jewels": 3, "seen": "p0_010, p0_031"}
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "source": "ルールブック p.2: 財布 18(250〜500$)、宝石 6(各 500$)、金庫 2(各 1000$)、中立の弾 13。各自の弾 6、最初の財布は 250$",
+  "jewel": 500,
+  "strongbox": 1000,
+  "start_purse": 250,
+  "neutral_bullets": 13,
+  "bullets_per_player": 6,
+  "floor_purse_values": [250, 300, 350, 400, 450, 500],
+  "floor_purse_values_note": "(仮) 値ごとの枚数はルールブックに無い。一様に引くと仮定する。実機で取った額を数えて置き換える"
+}

@@ -1,0 +1,12 @@
+{
+  "source": "実機で観測した 2〜4 人用のラウンドカード(7 枚中 6 枚)と駅(3 枚中 1 枚)。5〜6 人用は未観測。ターンの種類とイベントの効果は p.5",
+  "cards": [
+    {"id": "braking", "turns": ["normal", "normal", "normal", "normal"], "event": "braking", "station": false, "seen": "p0_011"},
+    {"id": "tunnels", "turns": ["normal", "tunnel", "normal", "tunnel", "normal"], "event": null, "station": false, "seen": "p0_032"},
+    {"id": "angry_marshal", "turns": ["normal", "normal", "tunnel", "reverse"], "event": "angry_marshal", "station": false, "seen": "p0_111"},
+    {"id": "speeding", "turns": ["normal", "double", "normal"], "event": null, "station": false, "seen": "p0_135"},
+    {"id": "rebellion", "turns": ["normal", "normal", "tunnel", "normal", "normal"], "event": "rebellion", "station": false, "seen": "p0_146"},
+    {"id": "take_it_all", "turns": ["normal", "tunnel", "double", "normal"], "event": "take_it_all", "station": false, "seen": "p0_159"},
+    {"id": "hostage", "turns": ["normal", "normal", "tunnel", "normal"], "event": "hostage", "station": true, "seen": "p0_166"}
+  ]
+}
