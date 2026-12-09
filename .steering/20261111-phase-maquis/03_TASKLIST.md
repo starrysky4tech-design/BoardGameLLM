@@ -97,7 +97,7 @@
 - [x] `vision/counters.py`(資材、`N/M`、フェイズ、★、任務の種類)と `vision/digits.py`、合成画像のテスト
 - [x] `vision/cards.py`(山札の画面のカードの3地点。絵のテンプレート)と `vision/deck_reader.py`(山札を開いて捨札の先頭を読み、閉じる)とテスト
 - [x] `vision/board_reading.py`(盤1枚の読み取りと整合の確認: 「!」を巡回の位置から計算した結果と照合)、`vision/recognizer.py`(前の状態との照合、巡回が増えたら捨札の先頭で山札を更新)とテスト
-- [ ] 評価セット30画面以上を手でラベル付けし、要素単位の正答率を測る(`bglm eval --game maquis`)。現状: 盤9枚 + 画面種別13枚 + カード3枚 = 25 の期待値を、観測から手で作ってテストにしている。30枚への追加と、`describe_recognition`(要素ごとの分解)が残り
+- [x] 評価セット 42 画面(`datasets/eval/maquis/`、目視+観測)と要素単位の正答率の測定(`uv run python -m scripts.maquis.eval_recognition datasets/raw/maquis/feasibility datasets/eval/maquis`)。認識が状態を持つので `bglm eval` ではなく単体スクリプト + `vision/describe.py`。結果: ほぼ全要素 100%、readable 4/6 と phase・unplaced・agents_total 13/15 は m_17・m_19(選択枠で ambiguous:field_e になる)の失敗。bang_mismatch の 16 枚は未ラベル
 - [ ] 山札の途中からの再開(`previous` が無く、対局の途中から始める場合): 山札と捨札を全部読む(スクロール)。今は開始局面以外は止まる
 - [ ] 任務の種類を増やす(暗殺、ランダム): ★の位置と箱の数、団員を置く枠の場所を実機で確かめてから、`board_reading.SUPPORTED_MISSIONS` に足す。今は見たことの無い任務で止まる
 - [ ] 資材の丸が5つ以上(`5/5` の団員数など)の読み取り: `N/M` の「5」は実機で見ていないのでテンプレートが無い。読めなければ止まる
