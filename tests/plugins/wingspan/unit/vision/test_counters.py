@@ -44,7 +44,7 @@ def test_digit_templates_are_distinct_from_each_other() -> None:
     templates = load_templates()
     for name, glyph in templates.items():
         got = classify_glyph(glyph, templates)
-        assert got is not None and got.value == name
+        assert got is not None and got.value == name.split("_")[0]  # `<桁>_<番号>` は別の形
 
 
 @needs_real

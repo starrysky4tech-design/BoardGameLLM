@@ -175,6 +175,76 @@
       "points": 3, "nest": "cavity", "egg_limit": 3, "wingspan_cm": 36,
       "power": {"timing": "when_activated", "kind": "tuck_from_hand_then_draw", "params": {"draw": 1}, "text": "あなたは自分の手札から鳥を 1 枚選び、この鳥の下に差し込んでもよい。そうしたなら、鳥を 1 枚獲得する。"},
       "source": "379_now.png"
+    },
+    {
+      "name": "オウゴンヒワ", "name_en": "American Goldfinch", "habitats": ["grassland"],
+      "cost": {"foods": ["seed", "seed"], "wild": 0, "either": false},
+      "points": 3, "nest": "bowl", "egg_limit": 3, "wingspan_cm": 23,
+      "power": {"timing": "when_played", "kind": "gain_supply", "params": {"food": "seed", "count": 3}, "text": "あなたは共通在庫から種を3個獲得する。"},
+      "source": "065_take_tray.png"
+    },
+    {
+      "name": "ヒガシハイエボシガラ", "name_en": "Tufted Titmouse", "habitats": ["forest"],
+      "cost": {"foods": ["invertebrate", "seed"], "wild": 0, "either": false},
+      "points": 4, "nest": "cavity", "egg_limit": 3, "wingspan_cm": 23,
+      "power": {"timing": "when_activated", "kind": "gain_supply_cache", "params": {"food": "seed", "count": 1}, "text": "あなたは共通在庫から種を1個獲得し、この鳥の上に蓄える。"},
+      "source": "065_take_tray.png"
+    },
+    {
+      "name": "キタホオジロガモ", "name_en": "Barrow's Goldeneye", "habitats": ["wetland"],
+      "cost": {"foods": ["fish", "invertebrate", "seed"], "wild": 0, "either": false},
+      "points": 5, "nest": "cavity", "egg_limit": 4, "wingspan_cm": 71,
+      "power": {"timing": "between_turns", "kind": "on_opponent_lay_eggs_lay_on_nest", "params": {"nest": "cavity", "count": 1}, "text": "他のプレイヤーが「産卵」アクションを実行した時、この鳥は卵を1個産卵し、樹洞の巣をもつ他の鳥の上に置く。"},
+      "source": "065_take_tray.png"
+    },
+    {
+      "name": "アメリカヨタカ", "name_en": "Common Nighthawk", "habitats": ["forest", "grassland", "wetland"],
+      "cost": {"foods": ["invertebrate", "invertebrate"], "wild": 0, "either": false},
+      "points": 3, "nest": "ground", "egg_limit": 2, "wingspan_cm": 56,
+      "power": {"timing": "when_activated", "kind": "move_if_rightmost", "params": {}, "text": "この鳥が置かれている生息地にあるカードのうち、最も右端がこのカードなら、この鳥を別の生息地に移す。"},
+      "source": "433_turn.png"
+    },
+    {
+      "name": "ホオジロシマアカゲラ", "habitats": ["forest"],
+      "cost": {"foods": ["fruit", "invertebrate"], "wild": 0, "either": false},
+      "points": 4, "nest": "cavity", "egg_limit": 2, "wingspan_cm": 36,
+      "power": {"timing": "when_played", "kind": "draw_bonus_keep", "params": {"draw": 2, "keep": 1}, "text": "あなたはボーナスの山の上から2枚引き、そのうち1枚を選んで獲得する。"},
+      "source": "433_turn.png"
+    },
+    {
+      "name": "ベルモズモドキ", "name_en": "Bell's Vireo", "habitats": ["forest", "grassland"],
+      "cost": {"foods": ["invertebrate", "invertebrate"], "wild": 0, "either": false},
+      "points": 4, "nest": "star", "egg_limit": 2, "wingspan_cm": 18,
+      "power": {"timing": "when_played", "kind": "draw_bonus_keep", "params": {"draw": 2, "keep": 1}, "text": "あなたはボーナスの山の上から2枚引き、そのうち1枚を選んで獲得する。"},
+      "source": "433_turn.png"
+    },
+    {
+      "name": "エボシクマゲラ", "name_en": "Pileated Woodpecker", "habitats": ["forest"],
+      "cost": {"foods": ["fruit", "invertebrate"], "wild": 0, "either": false},
+      "points": 4, "nest": "cavity", "egg_limit": 2, "wingspan_cm": 74,
+      "power": {"timing": "when_activated", "kind": "all_lay_egg_on_nest", "params": {"nest": "cavity", "count": 1, "extra_self": 1}, "text": "各プレイヤーは、樹洞の巣をもつ鳥のうち1羽を選び、その上に卵を1個産卵する。あなたはさらに樹洞の巣をもつ別の鳥の上に卵を1個産卵してもよい。"},
+      "source": "433_turn.png"
+    },
+    {
+      "name": "ハネビロノスリ", "name_en": "Broad-winged Hawk", "habitats": ["forest"],
+      "cost": {"foods": ["rodent"], "wild": 0, "either": false},
+      "points": 4, "nest": "platform", "egg_limit": 2, "wingspan_cm": 85, "predator": true,
+      "power": {"timing": "when_activated", "kind": "predator_roll_cache", "params": {"food": "rodent", "count": 1}, "text": "餌箱の外にあるダイスをすべて振る。出目にネズミが1つでもあるなら、あなたはネズミを1個獲得し、この鳥の上に蓄える。"},
+      "source": "433_turn.png"
+    },
+    {
+      "name": "ボボリンク", "name_en": "Bobolink", "habitats": ["grassland"],
+      "cost": {"foods": ["invertebrate", "seed", "seed"], "wild": 0, "either": false},
+      "points": 4, "nest": "ground", "egg_limit": 3, "wingspan_cm": 30,
+      "power": {"timing": "when_played", "kind": "lay_egg_on_each_nest", "params": {"nest": "ground", "count": 1}, "text": "あなたの地上の巣をもつ各鳥は卵を1個ずつ産卵し、それぞれの上に置く。"},
+      "source": "413_now.png"
+    },
+    {
+      "name": "ハヤブサ", "name_en": "Peregrine Falcon", "habitats": ["grassland", "wetland"],
+      "cost": {"foods": ["rodent", "rodent"], "wild": 0, "either": false},
+      "points": 5, "nest": "platform", "egg_limit": 2, "wingspan_cm": 104, "predator": true,
+      "power": {"timing": "when_activated", "kind": "predator_look_top_deck", "params": {"wingspan_under": 100}, "text": "鳥の山の一番上のカードを確認する。その鳥の翼長が100cm未満なら、この鳥の下にその鳥を差し込む。そうでないなら、その鳥を捨て札にする。"},
+      "source": "413_now.png"
     }
   ]
 }

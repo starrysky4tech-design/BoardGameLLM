@@ -2,7 +2,7 @@
 
 既定の OCR は、このフォントの「4」を「L」と誤る(RESULT.md の確認で再現)ので、桁のテンプレートで読む。
 数字は濃い茶色のインクで、背景は淡い紙の色。位置は全体ボードの表示で固定(layout.COUNTER_ROWS)。
-テンプレートは `data/templates/digits/<桁>.png`(保存画面から集めた。scripts/wingspan/build_digit_templates.py)。
+テンプレートは `data/templates/digits/<桁>.png`。同じ桁の別の形は `<桁>_<番号>.png`(保存画面から集めた。scripts/wingspan/build_digit_templates.py)。
 読めなければ None を返す(推測しない)。
 """
 
@@ -70,6 +70,10 @@ class Digit:
     margin: float
 
 
+def _digit_of(template_name: str) -> str:
+    return template_name.split("_")[0]
+
+
 def classify_glyph(glyph: Glyph, templates: dict[str, Glyph]) -> Digit | None:
     """1 つの桁を、最も近いテンプレートの桁にする。決められなければ None。"""
     scored = sorted(
@@ -81,10 +85,13 @@ def classify_glyph(glyph: Glyph, templates: dict[str, Glyph]) -> Digit | None:
     )
     if not scored or scored[0][0] < MIN_SCORE:
         return None
-    margin = scored[0][0] - (scored[1][0] if len(scored) > 1 else 0.0)
+    value = _digit_of(scored[0][1])
+    # 差は、別の桁の最も近いテンプレートと比べる(同じ桁の別の形は数えない)
+    other = next((score for score, name in scored if _digit_of(name) != value), 0.0)
+    margin = scored[0][0] - other
     if margin < MIN_MARGIN:
         return None
-    return Digit(scored[0][1], scored[0][0], margin)
+    return Digit(value, scored[0][0], margin)
 
 
 def read_number(

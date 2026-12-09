@@ -1,0 +1,82 @@
+"""終局の得点の読み取り。実画面の期待値は、画像を目で見て確かめた値。"""
+
+from pathlib import Path
+
+import cv2
+import numpy as np
+import pytest
+
+from bglm.plugins.wingspan.vision.final_score import (
+    FinalScore,
+    ScoreRow,
+    my_row,
+    parse_items,
+    parse_total,
+    read_final_score,
+)
+from bglm.toolkit.ocr_reader import RawLine
+
+DATA = Path("datasets/raw/wingspan/feasibility")
+needs_images = pytest.mark.skipif(
+    not (DATA / "177_detail.png").exists(), reason="実画面が無い(Git 管理外)"
+)
+
+
+def lines(*items: tuple[str, int]) -> list[RawLine]:
+    return [RawLine(y=0.0, text=text, confidence=1.0, x=float(x)) for text, x in items]
+
+
+def test_total_is_the_rightmost_number() -> None:
+    assert parse_total(lines(("17", 1168), ("52", 1532))) == 52
+
+
+def test_total_ignores_the_animation_increment() -> None:
+    assert parse_total(lines(("+13", 915))) is None
+
+
+def test_items_split_merged_zero_cards() -> None:
+    read = lines(("27", 829), ("0", 1039), ("18", 1172), ("18", 1423), ("00", 1568))
+    assert parse_items(read, 63) == (27, 0, 18, 18, 0, 0)
+
+
+@pytest.mark.parametrize(
+    ("read", "total"),
+    [
+        (lines(("19", 1), ("1", 2), ("7", 3), ("17", 4), ("7", 5)), 51),  # 5 項目しかない
+        (lines(("19", 1), ("1", 2), ("7", 3), ("17", 4), ("7", 5), ("1", 6)), 53),  # 合計が違う
+        (lines(("19", 1), ("l", 2)), 20),  # 数字でない断片
+        ([], 0),
+    ],
+)
+def test_items_that_do_not_add_up_are_rejected(read: list[RawLine], total: int) -> None:
+    assert parse_items(read, total) is None
+
+
+def test_row_is_unknown_without_the_icon() -> None:
+    assert my_row(np.zeros((1080, 2432, 3), dtype=np.uint8)) is None
+
+
+def test_outcome() -> None:
+    assert FinalScore(ScoreRow(52, None), ScoreRow(63, None)).outcome == "loss"
+    assert FinalScore(ScoreRow(63, None), ScoreRow(52, None)).outcome == "win"
+    assert FinalScore(ScoreRow(50, None), ScoreRow(50, None)).outcome == "tie"
+
+
+@needs_images
+def test_real_final_screen_without_details() -> None:
+    score = read_final_score(cv2.imread(str(DATA / "176_final.png")))
+    assert score == FinalScore(ScoreRow(52, None), ScoreRow(63, None))
+
+
+@needs_images
+def test_real_final_screen_with_details() -> None:
+    score = read_final_score(cv2.imread(str(DATA / "177_detail.png")))
+    assert score == FinalScore(
+        ScoreRow(52, (19, 1, 7, 17, 7, 1)), ScoreRow(63, (27, 0, 18, 18, 0, 0))
+    )
+
+
+@needs_images
+@pytest.mark.parametrize("name", ["175_final_1", "175_final_2"])
+def test_real_animation_is_not_read(name: str) -> None:
+    assert read_final_score(cv2.imread(str(DATA / f"{name}.png"))) is None

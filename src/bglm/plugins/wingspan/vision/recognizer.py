@@ -134,7 +134,16 @@ _BOOTSTRAP_CONFIRM_SCREENS = frozenset(
     {f"prompt:{PromptKind.POWER_GAIN.value}", f"prompt:{PromptKind.POWER_GAIN_CACHE.value}"}
 )
 _CONFIRM_PROMPTS = frozenset({PromptKind.POWER_GAIN, PromptKind.POWER_GAIN_CACHE})
-_SKIP_PROMPTS = frozenset({PromptKind.POWER_MOVE, PromptKind.NOTHING_TO_DO, PromptKind.UNKNOWN})
+# POWER_FEEDER_CACHE は「蓄えてもよい」(任意)。餌箱に対象の餌が無いと logic は決定を作らないが、アプリは案内を出す
+# (実機 2026-12-09: シマセゲラ、餌箱がネズミだけ)。追跡の決定が無ければ、スキップする
+_SKIP_PROMPTS = frozenset(
+    {
+        PromptKind.POWER_FEEDER_CACHE,
+        PromptKind.POWER_MOVE,
+        PromptKind.NOTHING_TO_DO,
+        PromptKind.UNKNOWN,
+    }
+)
 
 
 def initial_tracked_state(

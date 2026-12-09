@@ -69,7 +69,7 @@ def test_recognizer_builds_the_setup_state_from_the_selection_screen() -> None:
         "ハシビロガモ",
         "アメリカヤマセミ",
         "アメリカワシミミズク",
-        UNKNOWN_CARD,  # アメリカヨタカは表に無い
+        "アメリカヨタカ",
         "ヤブガラ",
     )
     assert state.pending_setup == (0,) and state.players[0].cubes == 8

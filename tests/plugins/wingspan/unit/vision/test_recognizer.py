@@ -342,3 +342,14 @@ def test_draw_from_deck_prompt_becomes_a_deck_draw_decision() -> None:
     assert result.state.tray == ("", "", "")
     legal = WingspanRules(TABLE).legal_moves(result.state)
     assert [type(m).__name__ for m in legal] == ["TakeDeck"]
+
+
+@needs_real
+def test_feeder_cache_prompt_without_a_pending_decision_is_skipped() -> None:
+    # 餌箱に対象の餌が無く、追跡には決定が無いのに、任意の能力の案内が出る
+    if not JAPANESE_REC_MODEL.exists():
+        pytest.skip("日本語の認識モデルが無い")
+    rec = recognizer(japanese_reader())
+    result = rec.recognize(image("500_feeder_cache_unavailable"), previous_state())
+    assert result.ui.kind is UiKind.PLAYABLE and result.ui.screen == "prompt:power_feeder_cache"
+    assert result.state is not None and result.state.ack == "skip" and result.state.queue == ()
