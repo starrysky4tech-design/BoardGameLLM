@@ -34,7 +34,8 @@ RESULT_TRIES = 8  # 駒の移動の演出を待つ回数
 FINISH_BUTTON = (2000, 982)
 CONFIRM_BUTTON = (2095, 960)  # 「END TURN?」のチェック
 PARK_TRIES = 4
-SELECTION_LOOKS = 8  # 選択の枠は明滅して、撮る瞬間によっては見えない
+SELECTION_LOOKS = 8  # タップした駒の選択が画面に出るのを待つ回数
+IDLE_LOOKS = 2  # 「何も選ばれていない」と判断するまでに見る回数
 LOOSE_THRESHOLD = (
     0.7  # 対象のマスの近くに限るので、通常(0.8)より緩くてよい。手かせが0.75だった例がある
 )
@@ -198,7 +199,7 @@ class KnaExecutor:
         raise _StopError(f"マスがボタンに隠れている: {tuple(cell)}")
 
     def _is_selected(self, session: _Session, cell: Cell) -> bool:
-        """選択の枠は明滅するので、数回見て1度でも見えれば選択できたとする。"""
+        """タップの反映が遅いことがあるので、数回見て1度でも見えれば選択できたとする。"""
         for _ in range(SELECTION_LOOKS):
             image = session.look()
             if cell in buttons.selected_cells(image, self._board):
@@ -209,17 +210,22 @@ class KnaExecutor:
             session.wait()
         return False
 
-    def _selected(self, session: _Session) -> tuple[bool, Cell | None]:
-        """(盤の画面か, 選択中のマス)。選択の枠は明滅するので、数回見て1度でも見えれば選択中とする。"""
-        for _ in range(SELECTION_LOOKS):
+    def _selected(self, session: _Session) -> tuple[Image | None, Cell | None, bool]:
+        """(盤の画像, 選択中のマス, 行動のボタンの有無)。盤でなければ画像は None。
+
+        枠はボタンに覆われなければ毎回読める(実機で30回中30回)。覆うときはボタンが出ているので、
+        どちらも無いことが2回続けば、何も選ばれていない。
+        """
+        image: Image | None = None
+        for _ in range(IDLE_LOOKS):
             image = session.look()
             if screens.classify(image) is not Screen.BOARD:
-                return False, None
+                return None, None, False
             selected = buttons.selected_cells(image, self._board)
-            if selected:
-                return True, selected[0]
-            session.wait()
-        return True, None
+            has_buttons = screens.has_action_buttons(image)
+            if selected or has_buttons:
+                return image, selected[0] if selected else None, has_buttons
+        return image, None, False
 
     def _deselect(self, session: _Session, state: KnaState) -> None:
         """選択を外す。行動のボタンが出ている間は、選択中の駒のマスを押さない。
@@ -230,15 +236,12 @@ class KnaExecutor:
         """
         tried: set[Cell] = set()  # AP の無い駒などは、押しても選択が移らない。次の駒を試す
         for _ in range(PARK_TRIES + 2):
-            on_board, cell = self._selected(session)
-            if not on_board:
+            image, cell, has_buttons = self._selected(session)
+            if image is None:
                 return
-            image = session.look()
             if buttons.find(image, "check", LOOSE_THRESHOLD):
                 raise _StopError("行動の確認待ちが残っている。これ以上は押さない")
-            if screens.has_action_buttons(
-                image
-            ):  # 枠がボタンに隠れて読めなくても、選択は残っている
+            if has_buttons:  # 枠がボタンに隠れて読めなくても、選択は残っている
                 self._park(session, state, cell, tried)
             elif cell is None:
                 return
