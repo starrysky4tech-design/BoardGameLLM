@@ -115,6 +115,7 @@ HUD_SPECS: list[tuple[str, str, str, Box]] = [
     ("portraits", "cheyenne", "p0_126_reverse_turn", (1274, 96, 1318, 148)),
     ("portraits", "django", "p0_113_planning", (1553, 96, 1597, 148)),
     ("portraits", "belle", "p0_013", (1274, 96, 1318, 148)),
+    ("portraits", "ghost", "c0_012_myturn", (718, 96, 762, 148)),
     ("loot_icons", "purse-large", "p0_113_planning", (996, 240, 1028, 294)),
     ("loot_icons", "purse-small", "p0_113_planning", (719, 217, 749, 268)),
     ("loot_icons", "gem-small", "p0_129_after_shot", (1038, 226, 1060, 254)),

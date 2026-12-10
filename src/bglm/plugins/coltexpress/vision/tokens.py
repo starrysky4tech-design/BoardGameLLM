@@ -170,9 +170,17 @@ def read_board(
     known: dict[int, CarContents] = {}
     for cars in numbered:
         known.update(cars)
-    extra = [
-        _align(row, known, total) for row, cars in zip(rows, numbered, strict=True) if not cars
-    ]
+    pending = [row for row, cars in zip(rows, numbered, strict=True) if not cars]
+    extra: list[dict[int, CarContents]] = []
+    progress = True
+    while progress:  # 位置合わせできた車両を手掛かりに、次の画面を合わせる
+        progress = False
+        for row in list(pending):
+            if aligned := _align(row, known, total):
+                known.update(aligned)
+                extra.append(aligned)
+                pending.remove(row)
+                progress = True
     floors: dict[int, Floor] = {}
     places: dict[str, set[tuple[int, bool]]] = {}
     marshals: set[int] = set()

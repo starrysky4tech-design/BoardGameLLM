@@ -106,7 +106,8 @@
 - [x] `plugins/coltexpress/__init__.py`(`create_plugin`)、`config/coltexpress.toml`、`vision/observer.py`(認識の組み立て) — 認識は、最初の盤面(床の略奪品と客車の並び)と、相手の手番をまたぐ追跡で止まる(`train_view` / `tokens` が保留のため)。`ColtPlugin(initial=...)` で初期の盤面を与えられる。`RecognitionDescriber` は未接続(状態の記述では評価セットと比べられない)
 - [ ] `scripts/coltexpress/` に対局の開始と終局後の後始末の道具を作る
 - [x] 記録画面でのドライランとリプレイの統合テスト(2026-12-10: `tests/plugins/coltexpress/integration/`。初期の盤面なしでは入力を送らない。手で組んだ盤面を与えると、射撃・ラウンドカードを閉じる操作を 1 つ出して止まる。リプレイは 1 手目のみ。2 手目からは追跡の状態が要り、1 枚の画面からは再現できない)
-- [ ] 盤面の読み取りを組み込む: 横ドラッグで両端と中央を撮り、`tokens.read_board` で最初の盤面を作る。相手の手番のあとは読み直して追跡と合わせる(`observer.py`)
+- [x] 盤面の読み取りを組み込む(最初の盤面と相手の計画の番): `vision/board_scan.py` と `observer.py`。2026-12-10 に実機で、盤面を作って強奪を 1 枚出せた
+- [ ] 実行フェイズの追跡: 相手の選択で動いた盤面を読み直して合わせる(いまは止まる)。ラウンド 2 以降の配り直しも未実装
 - [ ] 屋根の上の盗賊と、数字 2・5 以上の見本を実機で集める
 - [ ] 実機で 1 手ずつ(`scripts.common.step_once --game coltexpress`)。各手を 1 回ずつ確かめる
 - [ ] 実機で 1 ゲームを通す。止まった原因を直す

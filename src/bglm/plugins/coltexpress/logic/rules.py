@@ -89,6 +89,19 @@ class ColtRules:
             raise ValueError(f"計画フェイズの手ではない: {move}")
         return self._skip_stuck(self._next_turn(state))
 
+    def pass_unseen(self, state: ColtState) -> ColtState:
+        """中身を見ていない相手の計画の番を 1 つ進める(実機の追跡用)。
+
+        出したのか 3 枚引いたのかは画面から分からないので、裏の分からないカードが 1 枚出たとする。
+        引いていた場合は、実行フェイズで場のカードと食い違うので、そこで止まる。
+        """
+        index = _planner(state)
+        if index == state.me:
+            raise ValueError("自分の番は進められない")
+        hidden = state.round_card.turns[state.turn_index] is Turn.TUNNEL
+        played = PlayedCard(index, None, hidden)
+        return self._next_turn(replace(state, stack=(*state.stack, played)))
+
     def _next_turn(self, state: ColtState) -> ColtState:
         turns = state.round_card.turns
         if turns[state.turn_index] is Turn.DOUBLE and state.repeat == 0:
