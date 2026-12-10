@@ -50,3 +50,17 @@ def recognize(
         )
         for points, text, conf in result or []
     ]
+
+
+def recognize_line(
+    image: NDArray[np.uint8],
+    box: tuple[int, int, int, int],
+    scale: int,
+    *,
+    rec_model: str | None = None,
+) -> str:
+    """box を 1 行の文字列として読む(行の検出を省く)。box は文字の 1 行に合わせて渡す。"""
+    x0, y0, x1, y1 = box
+    crop = cv2.resize(image[y0:y1, x0:x1], None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
+    result, _ = get_engine(rec_model)(crop, use_det=False, use_cls=False)
+    return str(result[0][0]) if result else ""

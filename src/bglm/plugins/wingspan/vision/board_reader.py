@@ -13,7 +13,7 @@ from bglm.plugins.wingspan.vision.badges import Badge, read_badge
 from bglm.plugins.wingspan.vision.counters import Counters, read_counters
 from bglm.plugins.wingspan.vision.digits import Glyph
 from bglm.plugins.wingspan.vision.feeder import UNKNOWN_FACE, feeder_faces
-from bglm.plugins.wingspan.vision.mat import Image, LineReader
+from bglm.plugins.wingspan.vision.mat import Image, LineReader, SingleLineReader
 from bglm.plugins.wingspan.vision.tray import read_tray
 
 
@@ -39,6 +39,8 @@ def read_mat(
     read_lines: LineReader,
     table: CardTable,
     templates: dict[str, Glyph] | None = None,
+    *,
+    read_line: SingleLineReader | None = None,
 ) -> MatRead:
     problems: list[str] = []
     rows: dict[Habitat, tuple[BirdRead, ...]] = {}
@@ -62,5 +64,6 @@ def read_mat(
     feeder = feeder_faces(image)
     if UNKNOWN_FACE in feeder:
         problems.append("feeder")
-    tray = tuple(slot.name if slot else "" for slot in read_tray(image, read_lines, table.birds))
+    cards = read_tray(image, read_lines, table.birds, read_line=read_line)
+    tray = tuple(card.name if card else "" for card in cards)
     return MatRead(rows, counters, feeder, tray, tuple(problems))

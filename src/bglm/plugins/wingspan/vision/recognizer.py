@@ -50,9 +50,9 @@ from bglm.plugins.wingspan.vision.dialogs import (
 from bglm.plugins.wingspan.vision.digits import Glyph
 from bglm.plugins.wingspan.vision.feeder import feeder_faces
 from bglm.plugins.wingspan.vision.hand_reader import read_hand_names
-from bglm.plugins.wingspan.vision.mat import Image, LineReader
+from bglm.plugins.wingspan.vision.mat import Image, LineReader, SingleLineReader
 from bglm.plugins.wingspan.vision.names import match_name
-from bglm.plugins.wingspan.vision.ocr import japanese_reader
+from bglm.plugins.wingspan.vision.ocr import japanese_line_reader, japanese_reader
 from bglm.plugins.wingspan.vision.prompt import PromptKind, expected_prompts, read_prompt
 from bglm.plugins.wingspan.vision.screens import ScreenKind, classify, is_toast
 from bglm.plugins.wingspan.vision.tracker import Tracker
@@ -202,6 +202,8 @@ class WingspanRecognizer:
         self._me = me
         self._table = table or default_table()
         self._read_lines = read_lines
+        self._fake_ocr = read_lines is not None  # 偽の OCR のときは、1 行の読み直しをしない
+        self._read_line: SingleLineReader | None = None
         self._dialog_lines: LineReader | None = (
             read_lines  # 偽の OCR を渡したときは、同じものを使う
         )
@@ -261,7 +263,9 @@ class WingspanRecognizer:
         round_no = self._tracker.round_hint or resume.round_no
         if resume.hand_size is None or round_no is None:
             return _unknown("bootstrap", "resume_required:hand_size,round")
-        read = read_mat(image, self.reader(), self._table, self._templates)
+        read = read_mat(
+            image, self.reader(), self._table, self._templates, read_line=self.line_reader()
+        )
         if read.problems:
             return _unknown("bootstrap", *read.problems)
         names = [*self._table.birds, *KNOWN_BONUS_NAMES]
@@ -278,6 +282,12 @@ class WingspanRecognizer:
         if self._read_lines is None:
             self._read_lines = japanese_reader()
         return self._read_lines
+
+    def line_reader(self) -> SingleLineReader | None:
+        """長い札名の 1 行目を読み直す OCR(遅延して作る)。"""
+        if self._read_line is None and not self._fake_ocr:
+            self._read_line = japanese_line_reader()
+        return self._read_line
 
     def observe(self, io: GameIo, previous: WingspanState | None) -> Recognition[WingspanState]:
         """追跡の状態(executor が置いた予測)を土台に読む。無ければ、再開の初期状態を作る。"""
@@ -492,7 +502,9 @@ class WingspanRecognizer:
         screen = "my_turn" if mine else "opponent_board"
         if previous is None:
             return _unknown(screen, "no_previous_state")
-        read = read_mat(image, self.reader(), self._table, self._templates)
+        read = read_mat(
+            image, self.reader(), self._table, self._templates, read_line=self.line_reader()
+        )
         index = self._me if mine else 1 - self._me
         board, problems = merge_board(previous.players[index], read)
         problems = (*read.problems, *problems)

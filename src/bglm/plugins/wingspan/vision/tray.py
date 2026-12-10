@@ -2,6 +2,9 @@
 
 札の有無は紙の色、札名は日本語の OCR で読んで札の表と照合する(`mat` と同じ方法)。
 取られた枠は空(札が無い)。表に無い札は UNKNOWN_CARD として、読んだ文字列を残す。
+
+長い名前は 2 行になり、字が小さくて仮名を読み違える(例: ショウジョウコウカンチョウ)。
+決まらないときは、1 行目だけを行の検出なしで読み直す。
 """
 
 from dataclasses import dataclass
@@ -9,8 +12,14 @@ from dataclasses import dataclass
 from bglm.plugins.wingspan.logic.models import UNKNOWN_CARD, BirdCard
 from bglm.plugins.wingspan.vision import layout
 from bglm.plugins.wingspan.vision.layout import DRAW_Y
-from bglm.plugins.wingspan.vision.mat import PAPER_MIN_FRACTION, Image, LineReader, paper_fraction
-from bglm.plugins.wingspan.vision.names import match_name
+from bglm.plugins.wingspan.vision.mat import (
+    PAPER_MIN_FRACTION,
+    Image,
+    LineReader,
+    SingleLineReader,
+    paper_fraction,
+)
+from bglm.plugins.wingspan.vision.names import fold, match_name
 
 
 @dataclass(frozen=True)
@@ -21,6 +30,26 @@ class TrayCard:
 
 
 DRAW_CARD_MIN_PAPER = 0.30  # 札を選ぶ画面で、札の絵の上段に紙の色がこれ以上なら、選べる札(実測: 札あり 0.48〜0.82、無い 0.0〜0.02)
+
+
+LONG_NAME_CHARS = 10  # 読み直すのは、2 行になりうる長さ(畳んだ後の字数)を読めたときだけ
+# 読み直しの (上端, 下端, 拡大率)。上端・下端は札の上端からの画素。切り出しが 2 画素違うと
+# 読めないことがあるので、実画面(024_icon_a)で読めた組を複数試す
+FIRST_LINE_TRIES = ((-4, 22, 2), (-4, 22, 3), (2, 20, 2))
+
+
+def _reread_first_line(
+    image: Image, index: int, read_line: SingleLineReader, birds: dict[str, BirdCard]
+) -> str:
+    """1 行目だけを読み直す。当てはまった名前が 1 種類ならそれ、それ以外は UNKNOWN_CARD。"""
+    x0, y0, x1, _ = layout.tray_name_rect(index)
+    top = layout.tray_rect(index)[1]
+    names: set[str] = set()
+    for dy0, dy1, scale in FIRST_LINE_TRIES:
+        found = match_name(read_line(image, (x0, top + dy0, x1, top + dy1), scale), birds)
+        if found:
+            names.add(found.name)
+    return names.pop() if len(names) == 1 else UNKNOWN_CARD
 
 
 def draw_screen_tray(image: Image) -> tuple[str, ...]:
@@ -34,7 +63,11 @@ def draw_screen_tray(image: Image) -> tuple[str, ...]:
 
 
 def read_tray(
-    image: Image, read_lines: LineReader, birds: dict[str, BirdCard]
+    image: Image,
+    read_lines: LineReader,
+    birds: dict[str, BirdCard],
+    *,
+    read_line: SingleLineReader | None = None,
 ) -> list[TrayCard | None]:
     """3 つの枠を左から順に返す。札が無い(取られた)枠は None。"""
     slots: list[TrayCard | None] = []
@@ -44,5 +77,8 @@ def read_tray(
             continue
         text = "".join(read_lines(image, layout.tray_name_rect(index)))
         found = match_name(text, birds)
-        slots.append(TrayCard(index, found.name if found else UNKNOWN_CARD, text))
+        name = found.name if found else UNKNOWN_CARD
+        if found is None and read_line is not None and len(fold(text)) >= LONG_NAME_CHARS:
+            name = _reread_first_line(image, index, read_line, birds)
+        slots.append(TrayCard(index, name, text))
     return slots

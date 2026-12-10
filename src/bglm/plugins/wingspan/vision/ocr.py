@@ -7,8 +7,8 @@ OCR は 1 行の名前を断片に分けて返す(例: 「コマ」「ツグミ�
 
 from pathlib import Path
 
-from bglm.plugins.wingspan.vision.mat import Image, LineReader
-from bglm.toolkit.ocr_reader import RawLine, recognize
+from bglm.plugins.wingspan.vision.mat import Image, LineReader, SingleLineReader
+from bglm.toolkit.ocr_reader import RawLine, recognize, recognize_line
 
 JAPANESE_REC_MODEL = Path("models/ocr/japan_PP-OCRv4_rec_infer.onnx")
 SAME_LINE_PX = 18  # 高さの差がこれ以内の断片は同じ行(原寸の画素)
@@ -32,5 +32,15 @@ def japanese_reader(model: Path = JAPANESE_REC_MODEL, scale: int = SCALE) -> Lin
 
     def read(image: Image, box: tuple[int, int, int, int]) -> list[str]:
         return group_lines(recognize(image, box, scale, rec_model=rec_model))
+
+    return read
+
+
+def japanese_line_reader(model: Path = JAPANESE_REC_MODEL) -> SingleLineReader:
+    """1 行だけの領域を読む読み取り器。行の検出を省くので、小さい字でも読み違いが少ない。"""
+    rec_model = str(model)
+
+    def read(image: Image, box: tuple[int, int, int, int], scale: int) -> str:
+        return recognize_line(image, box, scale, rec_model=rec_model)
 
     return read

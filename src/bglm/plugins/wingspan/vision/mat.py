@@ -19,6 +19,7 @@ from bglm.plugins.wingspan.vision.names import match_name
 Image = NDArray[np.uint8]
 # 領域を読み、行の文字列を上から順に返す(OCR の差し替え口。テストでは偽物を渡す)
 LineReader = Callable[[Image, tuple[int, int, int, int]], list[str]]
+SingleLineReader = Callable[[Image, tuple[int, int, int, int], int], str]  # (画像, 領域, 拡大率)
 
 PAPER_MIN_FRACTION = 0.40  # 枠の中で紙の色が占める割合がこれ以上なら、札がある
 _PAPER_MIN_BRIGHTNESS = 170

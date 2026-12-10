@@ -34,7 +34,12 @@ def read_frame(
     if screen in ("mat", "opponent_turn"):
         owner = viewing(image).value
         if owner != "unknown":
-            mat = read_mat(image, recognizer.reader(), table or default_table())
+            mat = read_mat(
+                image,
+                recognizer.reader(),
+                table or default_table(),
+                read_line=recognizer.line_reader(),
+            )
     elif screen == "dialog:final":
         final = read_final_score(image)
     return FrameReading(screen, owner, mat, final)

@@ -10,7 +10,11 @@ from bglm.plugins.wingspan.logic.cards import default_table
 from bglm.plugins.wingspan.logic.models import UNKNOWN_CARD, Habitat
 from bglm.plugins.wingspan.vision.layout import card_rect, egg_centers, tray_rect
 from bglm.plugins.wingspan.vision.mat import count_eggs, has_card
-from bglm.plugins.wingspan.vision.ocr import JAPANESE_REC_MODEL, japanese_reader
+from bglm.plugins.wingspan.vision.ocr import (
+    JAPANESE_REC_MODEL,
+    japanese_line_reader,
+    japanese_reader,
+)
 from bglm.plugins.wingspan.vision.tray import read_tray
 
 BIRDS = default_table().birds
@@ -100,3 +104,49 @@ def test_real_screens_tray(name: str, names: list[str]) -> None:
     image = cv2.imread(str(DATA / f"{name}.png"))
     got = [s.name if s else None for s in read_tray(image, japanese_reader(), BIRDS)]
     assert got == names
+
+
+def paper_tray() -> np.ndarray:
+    image = np.zeros((1080, 2432, 3), dtype=np.uint8)
+    x0, y0, x1, y1 = tray_rect(0)
+    image[y0:y1, x0:x1] = PAPER
+    return image
+
+
+LONG_MISREAD = "ソヨワンョウコウカソチヨ"  # 2 行になる長い名前の誤読(実画面の 024_icon_a)
+
+
+def test_long_name_is_reread_as_a_single_line() -> None:
+    slots = read_tray(
+        paper_tray(),
+        lambda *_: [LONG_MISREAD],
+        BIRDS,
+        read_line=lambda *_: "ショウショウコウカンチョ",  # 1 行目だけ。2 行目の「ウ」は無い
+    )
+    assert slots[0] is not None and slots[0].name == "ショウジョウコウカンチョウ"
+
+
+def test_reread_that_disagrees_stays_unknown() -> None:
+    texts = iter(["ショウジョウコウカンチョウ", "ボルチモアムクドリモドキ"] * 2)
+    slots = read_tray(
+        paper_tray(), lambda *_: [LONG_MISREAD], BIRDS, read_line=lambda *_: next(texts)
+    )
+    assert slots[0] is not None and slots[0].name == UNKNOWN_CARD
+
+
+def test_short_unknown_name_is_not_reread() -> None:
+    slots = read_tray(
+        paper_tray(), lambda *_: ["イナゴヒメドリ"], BIRDS, read_line=lambda *_: "ミサゴ"
+    )
+    assert slots[0] is not None and slots[0].name == UNKNOWN_CARD
+
+
+@needs_ocr
+def test_real_screen_two_line_name_in_tray() -> None:
+    image = cv2.imread(str(DATA / "024_icon_a.png"))
+    got = read_tray(image, japanese_reader(), BIRDS, read_line=japanese_line_reader())
+    assert [s.name if s else None for s in got] == [
+        "ボルチモアムクドリモドキ",
+        "ショウジョウコウカンチョウ",
+        "アメリカトキコウ",
+    ]
