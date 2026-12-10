@@ -58,6 +58,13 @@ class TestJsonable:
     def test_set_becomes_a_list(self) -> None:
         assert jsonable({7}) == [7]
 
+    def test_set_order_does_not_depend_on_how_the_set_was_built(self) -> None:
+        # 19 と 9 は小さい集合の中で位置がぶつかるので、入れた順で反復の順が変わる
+        assert jsonable(frozenset([19, 9, 12])) == jsonable(frozenset([9, 12, 19])) == [9, 12, 19]
+
+    def test_set_of_unorderable_items_has_a_stable_order(self) -> None:
+        assert jsonable({Inner(2), Inner(1)}) == [jsonable(Inner(1)), jsonable(Inner(2))]
+
     def test_unknown_object_falls_back_to_repr(self) -> None:
         assert jsonable(object).startswith("<class")
 

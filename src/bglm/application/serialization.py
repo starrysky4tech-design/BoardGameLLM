@@ -12,6 +12,7 @@ def jsonable(value: object) -> Any:
     """データクラス・Enum・タプル・辞書を、JSON で書ける形へ再帰的に変換する。
 
     データクラスは {"type": クラス名, ...フィールド} にする。辞書の鍵は文字列にする。
+    集合は並べ替える(反復の順は作り方で変わるので、そのままだと等しい局面が違う内容になる)。
     """
     if value is None or isinstance(value, bool | int | float | str):
         return value
@@ -22,7 +23,13 @@ def jsonable(value: object) -> Any:
         return {"type": type(value).__name__, **data}
     if isinstance(value, Mapping):
         return {str(k): jsonable(v) for k, v in value.items()}
-    if isinstance(value, list | tuple | set | frozenset):
+    if isinstance(value, set | frozenset):
+        items = [jsonable(v) for v in value]
+        try:
+            return sorted(items)
+        except TypeError:  # 辞書などは大小を比べられない
+            return sorted(items, key=repr)
+    if isinstance(value, list | tuple):
         return [jsonable(v) for v in value]
     return repr(value)
 
