@@ -3,6 +3,7 @@
 方式(実機の画面で確かめた):
 - 在・不在: 地点の中心の小さな領域を、空き地の基準画像(data/templates/nodes/)と照合する。画面は決まった絵なので、
   空き地は相関 1.00 で一致し、写真が出ると 0.6 未満になる(測定: 18 地点 × 6 フレームで取り違え無し)。
+  資源のアイコンが空き地の右上に重なると中間の値になるので、そのときは下側だけで照合し直す。
 - 巡回か団員か: 巡回(ミリス隊員)の写真は紺色、団員の写真は茶・緑・灰色。紺色の画素の割合で分ける。
 - 「!」: 赤い円の連結成分(面積 800 以上)を、地点の中心から右下の決まった位置で割り当てる。
 任務の枠は、画面上部の2枚。団員の写真の枠(黒い縁)で在・不在を判定する。
@@ -24,6 +25,8 @@ from bglm.toolkit.images import gray, load_image
 NODE_DIR = Path(__file__).resolve().parent.parent / "data" / "templates" / "nodes"
 EMPTY_MIN = 0.90  # 基準との相関がこれ以上なら空き地
 OCCUPIED_MAX = 0.70  # これ未満なら写真が出ている。間は読めない
+LOWER_SKIP = 20  # 中間の値のとき、上端のこの行数を除いて照合し直す(アイコンが重なる側)
+LOWER_EMPTY_MIN = 0.97  # 下側の相関(測定: アイコンが重なる空き地 1.00、駒がある地点は最大 0.64)
 BLUE_PATROL_MIN = 0.12  # 紺色の画素の割合(測定: 巡回 0.24〜0.37、団員 0.00)
 BLUE_AGENT_MAX = 0.05
 BLUE_HALF = 45
@@ -76,6 +79,8 @@ def read_node(image: NDArray[np.uint8], node: str) -> NodeReading:
     if score >= EMPTY_MIN:
         return NodeReading(Occupant.EMPTY, score)
     if score >= OCCUPIED_MAX:
+        if _lower_score(patch, refs[node]) >= LOWER_EMPTY_MIN:
+            return NodeReading(Occupant.EMPTY, score)
         return NodeReading(None, score, f"ambiguous:{node}")
     blue = _blue_fraction(image, (cx, cy))
     if blue >= BLUE_PATROL_MIN:
@@ -83,6 +88,13 @@ def read_node(image: NDArray[np.uint8], node: str) -> NodeReading:
     if blue <= BLUE_AGENT_MAX:
         return NodeReading(Occupant.AGENT, score)
     return NodeReading(None, score, f"ambiguous_color:{node}")
+
+
+def _lower_score(patch: NDArray[np.uint8], refs: list[NDArray[np.uint8]]) -> float:
+    lower = patch[LOWER_SKIP:]
+    return max(
+        float(cv2.matchTemplate(lower, r[LOWER_SKIP:], cv2.TM_CCOEFF_NORMED)[0, 0]) for r in refs
+    )
 
 
 def _cafe_photo(image: NDArray[np.uint8]) -> bool:

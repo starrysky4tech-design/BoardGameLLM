@@ -48,7 +48,19 @@ class ReadResult:
     fatal: bool = False  # 待っても直らない問題(見たことの無い任務など)
 
 
+def _panel_open(image: NDArray[np.uint8]) -> bool:
+    """盤の右側に、ログや任務の説明のパネルが開いているか。"""
+    x0, y0, x1, y1 = layout.PANEL_PROBE
+    diff = np.abs(image[y0:y1, x0:x1].astype(np.int16) - np.array(layout.PANEL_COLOR))
+    return float(np.mean(np.all(diff <= layout.PANEL_COLOR_TOLERANCE, axis=2))) >= (
+        layout.PANEL_MIN_FRACTION
+    )
+
+
 def read_board(image: NDArray[np.uint8], board: Board) -> ReadResult:
+    if _panel_open(image):
+        # 隠れた地点は写真と区別できず、団員がいると読んでしまうので、盤全体を読まない
+        return ReadResult(None, ("panel_open",), 0.0)
     problems: list[str] = []
     confidence = 1.0
 
