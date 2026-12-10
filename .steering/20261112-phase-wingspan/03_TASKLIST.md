@@ -115,7 +115,7 @@
 - [x] `plugins/wingspan/__init__.py`(`WingspanPlugin`・`create_plugin`。思考は「実機で実行できる手」だけから選ぶ `SupportedStrategy` で包む。再開の設定 `Resume` は環境変数 `WINGSPAN_HAND_SIZE` / `WINGSPAN_ROUND` / `WINGSPAN_BONUS`)、`config/wingspan.toml`、`vision/tracker.py`(認識と executor が共有する追跡の状態)、`logic` の確認を受ける手(`AckTurnStart` / `AckConfirm` / `AckSkip` / `AckRound`)、読めない鳥の代用札、読めない目的、`recognizer` の再開の初期状態(`_bootstrap`)とテスト(`test_plugin_flow.py`)
 - [ ] `scripts/wingspan/` の対局の開始と後始末の道具(終局後の保存の確認 × など)
 - [x] 実機で、`bglm run --game wingspan` を 20 手通した(`RESULT.md` §15。餌の行動・ダイス・変換を使わない・能力のスキップ・手番開始のダイアログ・ラウンドの採点)。実機で確かめた手: 鳥のプレイ(単一の生息地、卵のコストあり。§16)、産卵。まだ確かめていない手: 札を引く、振り直し、2 種の目のダイスの小窓、生息地の選択(2 択)
-- [ ] 記録画面でのドライランとリプレイ(統合テスト)
+- [x] 記録画面でのドライランとリプレイ(統合テスト)(2026-12-10: `tests/plugins/wingspan/integration/`。新しい対局の初期選択 → 手番開始 → 盤の表示への切り替え → 自分の手番の行動まで、入力に応じて記録画面を進めて通す。触れてはいけない画面では入力を送らない。リプレイは 1 手目のみ。2 手目からは追跡の状態が要る)
 
 ## フェーズ4: 通しの自動プレイ
 

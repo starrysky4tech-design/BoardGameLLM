@@ -105,7 +105,7 @@
 - [x] `vision/executor.py`(ドラッグ、タップ、結果の確認、禁止領域の拒否) — 記録画面と模擬の窓口でテスト済み。実機では未確認(印の左右と車両番号の対応、車内の移動の印、宝石・金庫の印は実機で確かめる)。ゴーストの裏向きは未実装
 - [x] `plugins/coltexpress/__init__.py`(`create_plugin`)、`config/coltexpress.toml`、`vision/observer.py`(認識の組み立て) — 認識は、最初の盤面(床の略奪品と客車の並び)と、相手の手番をまたぐ追跡で止まる(`train_view` / `tokens` が保留のため)。`ColtPlugin(initial=...)` で初期の盤面を与えられる。`RecognitionDescriber` は未接続(状態の記述では評価セットと比べられない)
 - [ ] `scripts/coltexpress/` に対局の開始と終局後の後始末の道具を作る
-- [ ] 記録画面でのドライランとリプレイの統合テスト(2026-12-10: 初期の盤面なしでは入力を送らず止まることは `tests/plugins/coltexpress/integration/` で確認。操作を伴うドライランとリプレイは未)
+- [x] 記録画面でのドライランとリプレイの統合テスト(2026-12-10: `tests/plugins/coltexpress/integration/`。初期の盤面なしでは入力を送らない。手で組んだ盤面を与えると、射撃・ラウンドカードを閉じる操作を 1 つ出して止まる。リプレイは 1 手目のみ。2 手目からは追跡の状態が要り、1 枚の画面からは再現できない)
 - [ ] 実機で 1 手ずつ(`scripts.common.step_once --game coltexpress`)。各手を 1 回ずつ確かめる
 - [ ] 実機で 1 ゲームを通す。止まった原因を直す
 - [ ] KPI を測る(完走率、1 位の割合、1 手の時間、共通基盤の変更行数)。4 人、ジャンゴ
