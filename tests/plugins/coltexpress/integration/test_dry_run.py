@@ -108,13 +108,13 @@ def test_tap_that_leaves_the_marker_is_not_repeated(tmp_path: Path) -> None:
         (replace(planning(), notice=True, seat=0), ("p0_111_round1", "p0_113_planning")),
     ],
 )
-def test_replaying_the_first_step_gives_the_same_recognition_and_move(
+def test_replaying_the_dry_run_gives_the_same_recognition_and_move_at_every_step(
     initial: ColtState, names: tuple[str, str], tmp_path: Path
 ) -> None:
     scripted_run(NoWaitPlugin(initial), screens(*names), tmp_path)
 
-    # 2 手目からは追跡の状態が要るので、1 枚の画面からは再現できない
     replayer = Replayer(NoWaitPlugin(initial), FsRunReader(tmp_path), MAX_THINK_SEC)
-    (result,) = replayer.replay(RUN_ID, step=1)
+    first, last = replayer.replay(RUN_ID)
 
-    assert result.consistent and result.move_matches is True
+    assert first.consistent and first.move_matches is True
+    assert last.consistent, last

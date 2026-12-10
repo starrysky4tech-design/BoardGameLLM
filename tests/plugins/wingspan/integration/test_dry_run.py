@@ -128,11 +128,16 @@ def test_stops_before_the_bonus_when_the_setup_screen_does_not_advance(tmp_path:
     assert tracked is not None and tracked.queue  # 初期選択は済んでいないまま
 
 
-def test_replaying_the_first_step_gives_the_same_recognition_and_move(tmp_path: Path) -> None:
+def test_replaying_the_dry_run_gives_the_same_recognition_and_move_at_every_step(
+    tmp_path: Path,
+) -> None:
     scripted_run(NoWaitPlugin(), screens(*NEW_GAME), tmp_path)
 
-    # 2 手目からは追跡の状態が要るので、1 枚の画面からは再現できない
     replayer = Replayer(NoWaitPlugin(), FsRunReader(tmp_path), MAX_THINK_SEC)
-    (result,) = replayer.replay(RUN_ID, step=1)
+    results = replayer.replay(RUN_ID)
 
-    assert result.consistent and result.move_matches is True
+    assert [r.step for r in results] == [1, 2, 3, 4]
+    assert all(r.consistent for r in results), results
+    # 途中の 1 手だけでも、前の手に頼らず再現できる
+    (last,) = Replayer(NoWaitPlugin(), FsRunReader(tmp_path), MAX_THINK_SEC).replay(RUN_ID, step=4)
+    assert last.consistent and last.move_matches is True

@@ -3,6 +3,9 @@
 認識は、実行フェイズの相手の選択をまたぐ追跡ができないので、そこで止まる(`vision/observer.py`)。
 """
 
+import random
+from typing import Any
+
 from bglm.core.models import VlmProfile
 from bglm.plugins.coltexpress.logic.models import ColtState
 from bglm.plugins.coltexpress.logic.rules import ColtRules
@@ -19,6 +22,8 @@ class ColtPlugin:
         self._memo = Memo()
         self._initial = initial
         self._scan_board = scan_board
+        self._rng = random.Random(0)
+        self._strategy = ColtStrategy(self._rules, rng=self._rng)
 
     def recognizer(self) -> ColtRecognizer:
         return ColtRecognizer(self._rules, self._memo, self._initial, scan_board=self._scan_board)
@@ -27,10 +32,17 @@ class ColtPlugin:
         return self._rules
 
     def strategy(self) -> ColtStrategy:
-        return ColtStrategy(self._rules)
+        return self._strategy
 
     def executor(self) -> RecordingExecutor:
         return RecordingExecutor(ColtExecutor(), self._memo)
+
+    def snapshot_memory(self) -> object:
+        return {"move": self._memo.move, "rng": self._rng.getstate()}
+
+    def restore_memory(self, memory: Any) -> None:
+        self._memo.move = memory["move"]
+        self._rng.setstate(memory["rng"])
 
     def vlm_profile(self) -> VlmProfile | None:
         return None

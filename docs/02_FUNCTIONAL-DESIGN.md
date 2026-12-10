@@ -587,7 +587,7 @@ class SafetyGuard:
 
 **責務**:
 - `RunLogger`: 各手の `StepRecord` と画像を保存する(F6)
-- `Replayer`: 保存した画像から認識〜思考を再実行する。入力は行わない
+- `Replayer`: 保存した画像から認識〜思考を再実行する。入力は行わない。手ごとに、認識を呼ぶ直前の状態(直前の局面、プラグインの記憶、思考の乱数の位置)を読み戻すので、途中の手だけでも再現できる。認識と実行の間で記憶を持つプラグインは `ReplayablePlugin` を実装する
 - `EvalHarness`: 評価セットで認識の正答率を計測し、誤認識の画面を評価セットへ追加する
 
 ```python
@@ -882,12 +882,15 @@ bglm replay <run_id> [--step N]             # ログから認識〜思考を再�
     └── 000001/
         ├── frame_01.png      # 取得した画像。1手に複数枚あり得る
         ├── overlay.png       # 認識結果の重ね描き
-        └── step.json         # StepRecord
+        ├── step.json         # StepRecord
+        └── memory.pkl        # 認識を呼ぶ直前の状態(リプレイ用)
 
 <評価セットのルート>/<game>/
 ├── <case_id>.png
 └── <case_id>.json            # 正解ラベル
 ```
+
+`memory.pkl` は pickle 形式で、読み込みで作れる型は `bglm` で定義されたクラスに限る(pickle は読むだけで任意の処理を実行できるため)。無い実行ログは、何も覚えていない状態から再実行する。
 
 `step.json` の例:
 

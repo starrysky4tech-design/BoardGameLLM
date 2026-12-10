@@ -13,6 +13,7 @@ from typing import Any, Literal, Protocol
 
 from bglm.application.safety import SafetyGuard
 from bglm.application.serialization import jsonable, recognition_to_dict
+from bglm.application.snapshot import Snapshot, dump
 from bglm.core.config import RunnerConfig
 from bglm.core.errors import InputRejectedError, SourceLostError, UserAbortError
 from bglm.core.models import (
@@ -26,7 +27,13 @@ from bglm.core.models import (
     UiKind,
     action_to_dict,
 )
-from bglm.core.protocols import ChangeDetector, GameIo, GamePlugin, RunSink
+from bglm.core.protocols import (
+    ChangeDetector,
+    GameIo,
+    GamePlugin,
+    ReplayablePlugin,
+    RunSink,
+)
 
 Mode = Literal["step", "auto"]
 
@@ -91,6 +98,7 @@ class AgentRunner[S, M]:
         self._unchanged = 0
         self._waited_sec = 0.0
         self._result: str | None = None
+        self._memory = b""  # 直近の認識を呼ぶ直前の状態(リプレイ用)
 
     def run(self) -> RunSummary:
         self._sink.start()
@@ -132,6 +140,7 @@ class AgentRunner[S, M]:
         if self._steps_done >= self._config.step_limit:
             return StopReason.STEP_LIMIT
 
+        self._memory = self._snapshot()  # 認識と実行が記憶を書き換えるので、先に固める
         started = self._clock()
         recognition = self._recognizer.observe(self._io, self._previous)
         recognize_ms = self._ms_since(started)
@@ -211,6 +220,7 @@ class AgentRunner[S, M]:
         step = self._steps_done + 1
         exec_frames = self._io.take_frames()
         actions = self._io.take_actions()
+        self._sink.save_memory(step, self._memory)
         record = StepRecord(
             run_id=self._run_id,
             step=step,
@@ -229,6 +239,11 @@ class AgentRunner[S, M]:
         self._steps_done = step
         self._pending = _Pending(record, before=frames[-1], predicted=predicted)
         return None
+
+    def _snapshot(self) -> bytes:
+        plugin = self._plugin
+        memory = plugin.snapshot_memory() if isinstance(plugin, ReplayablePlugin) else None
+        return dump(Snapshot(self._previous, memory))
 
     def _flush_pending(self, frames: Sequence[Frame], recognition: Recognition[S]) -> None:
         """前の手の画面変化と予測との差異を確定して保存し、画面が変わらなかった連続回数を更新する。"""
@@ -265,6 +280,8 @@ class AgentRunner[S, M]:
         overlay = None
         if recognition is not None and taken:
             overlay = self._recognizer.debug_overlay(taken[-1], recognition)
+        if recognition is not None:
+            self._sink.save_memory(step, self._memory)
         record = StepRecord(
             run_id=self._run_id,
             step=step,

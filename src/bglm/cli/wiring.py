@@ -77,6 +77,9 @@ class ConsoleSink:
     ) -> list[str]:
         return self._inner.save_frames(step, frames, overlay)
 
+    def save_memory(self, step: int, data: bytes) -> None:
+        self._inner.save_memory(step, data)
+
     def save_step(self, record: StepRecord) -> None:
         self._inner.save_step(record)
         self._echo(step_line(record))

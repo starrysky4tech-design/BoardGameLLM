@@ -2,7 +2,7 @@
 
     <root>/<run_id>/
     ├── run.json
-    └── steps/<000001>/{frame_01.png, overlay.png, step.json}
+    └── steps/<000001>/{frame_01.png, overlay.png, step.json, memory.pkl}
 
 画像は日本語を含むパスでも扱えるよう、cv2.imwrite/imread ではなく imencode/imdecode を使う。
 """
@@ -18,6 +18,8 @@ import numpy as np
 from numpy.typing import NDArray
 
 from bglm.core.models import Frame, RunSummary, StepRecord, StopReason
+
+MEMORY_FILE = "memory.pkl"
 
 
 def write_png(path: Path, image: NDArray[np.uint8]) -> None:
@@ -67,6 +69,11 @@ class RunLogger:
         if overlay is not None:
             write_png(directory / "overlay.png", overlay)
         return paths
+
+    def save_memory(self, step: int, data: bytes) -> None:
+        path = self.run_dir / "steps" / f"{step:06d}" / MEMORY_FILE
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
 
     def save_step(self, record: StepRecord) -> None:
         _write_json(
@@ -144,6 +151,10 @@ class FsRunReader:
 
     def frame(self, run_id: str, relative: str) -> Frame:
         return load_frame(self._root / run_id, relative)
+
+    def memory(self, run_id: str, step: int) -> bytes | None:
+        path = self._root / run_id / "steps" / f"{step:06d}" / MEMORY_FILE
+        return path.read_bytes() if path.exists() else None
 
 
 class PngStore:

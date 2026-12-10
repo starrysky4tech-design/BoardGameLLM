@@ -8,7 +8,9 @@
 """
 
 import os
+import random
 from pathlib import Path
+from typing import Any
 
 from bglm.core.models import VlmProfile
 from bglm.plugins.maquis.logic.models import MaquisMove, MaquisState
@@ -30,6 +32,8 @@ class MaquisPlugin:
         path = os.environ.get(RESUME_ENV)
         self._resume = state_from_step_file(Path(path)) if path else None
         self._alignment = Alignment()  # 認識器と実行器で、描画の横ずれを共有する
+        self._rng = random.Random(0)
+        self._strategy = MaquisStrategy(self._rules, rng=self._rng)
 
     def recognizer(self) -> MaquisRecognizer:
         return MaquisRecognizer(self._rules, alignment=self._alignment, resume=self._resume)
@@ -38,10 +42,17 @@ class MaquisPlugin:
         return self._rules
 
     def strategy(self) -> MaquisStrategy:
-        return MaquisStrategy(self._rules)
+        return self._strategy
 
     def executor(self) -> MaquisExecutor:
         return MaquisExecutor(self._rules, alignment=self._alignment)
+
+    def snapshot_memory(self) -> object:
+        return {"shift": self._alignment.shift, "rng": self._rng.getstate()}
+
+    def restore_memory(self, memory: Any) -> None:
+        self._alignment.shift = memory["shift"]
+        self._rng.setstate(memory["rng"])
 
     def vlm_profile(self) -> VlmProfile | None:
         return None  # VLM は使わない(盤は固定の座標・テンプレート・数字で読む)

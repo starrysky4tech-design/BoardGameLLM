@@ -49,6 +49,10 @@ class RunSink(Protocol):
         overlay: NDArray[np.uint8] | None = None,
     ) -> list[str]: ...
 
+    def save_memory(self, step: int, data: bytes) -> None:
+        """その手の認識を呼ぶ直前の状態(リプレイ用)。"""
+        ...
+
     def save_step(self, record: StepRecord) -> None: ...
 
     def save_summary(self, summary: RunSummary) -> None: ...
@@ -64,6 +68,10 @@ class RunReader(Protocol):
         ...
 
     def frame(self, run_id: str, relative: str) -> Frame: ...
+
+    def memory(self, run_id: str, step: int) -> bytes | None:
+        """保存した状態。記録していない実行ログなら None。"""
+        ...
 
 
 class ImageStore(Protocol):
@@ -133,6 +141,19 @@ class GamePlugin[S, M](Protocol):
     def executor(self) -> MoveExecutor[S, M]: ...
 
     def vlm_profile(self) -> VlmProfile | None: ...
+
+
+@runtime_checkable
+class ReplayablePlugin(Protocol):
+    """認識と実行の間で記憶を持つプラグイン。リプレイが途中の手を再現できるように、記憶を出し入れする。
+
+    値は pickle にできて、型は組み込みの入れ物と bglm のクラスに限る(`application/snapshot.py`)。
+    思考が持つ乱数の位置も、記憶に含める。
+    """
+
+    def snapshot_memory(self) -> object: ...
+
+    def restore_memory(self, memory: Any) -> None: ...
 
 
 @runtime_checkable

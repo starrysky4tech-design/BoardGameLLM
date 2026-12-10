@@ -186,6 +186,7 @@ class MemorySink:
         default_factory=list
     )  # (step, 枚数, overlay有無)
     summaries: list[RunSummary] = field(default_factory=list)
+    memories: dict[int, bytes] = field(default_factory=dict)
 
     def start(self) -> None:
         self.started += 1
@@ -195,6 +196,9 @@ class MemorySink:
     ) -> list[str]:
         self.saved_frames.append((step, len(frames), overlay is not None))
         return [f"steps/{step:06d}/frame_{i:02d}.png" for i in range(1, len(frames) + 1)]
+
+    def save_memory(self, step: int, data: bytes) -> None:
+        self.memories[step] = data
 
     def save_step(self, record: StepRecord) -> None:
         self.steps.append(record)

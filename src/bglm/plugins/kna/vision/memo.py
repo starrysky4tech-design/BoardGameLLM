@@ -13,3 +13,5 @@ class Memo:
     """
 
     exhausted: KnaState | None = None
+    saw_opponent: bool = False  # 前の局面の後に、相手の手番(または開始の帯)を見た
+    turned: bool = False  # 視点を戻す入力を送った

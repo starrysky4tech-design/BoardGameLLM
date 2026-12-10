@@ -191,6 +191,7 @@ scripts/
 | `application/game_io.py` | `GameIo` の実行用とリプレイ用 |
 | `application/serialization.py` | 手・盤面・認識結果をログに保存する形へ変換する |
 | `application/replay.py` | `Replayer` |
+| `application/snapshot.py` | 認識の直前の状態の保存と読み戻し(`bglm` のクラスだけを作る) |
 | `application/evaluation.py` | `EvalHarness` |
 | `application/registry.py` | `PluginRegistry` |
 | `application/dataset.py` | `DatasetBuilder` |

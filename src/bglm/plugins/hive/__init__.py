@@ -3,6 +3,9 @@
 自分の色は黒(CPU戦で、先手の白と対局する)。設定の既定は config/hive.toml。
 """
 
+import random
+from typing import Any
+
 from bglm.core.models import VlmProfile
 from bglm.plugins.hive.logic.models import Color, HiveMove, HiveState
 from bglm.plugins.hive.logic.rules import HiveRules
@@ -17,6 +20,10 @@ ME = Color.BLACK
 class HivePlugin:
     name = "hive"
 
+    def __init__(self) -> None:
+        self._rng = random.Random(0)
+        self._strategy = HiveStrategy(rng=self._rng)
+
     def recognizer(self) -> WideBoardRecognizer:
         return WideBoardRecognizer(HiveRecognizer(ME))
 
@@ -24,10 +31,16 @@ class HivePlugin:
         return HiveRules()
 
     def strategy(self) -> HiveStrategy:
-        return HiveStrategy()
+        return self._strategy
 
     def executor(self) -> HiveExecutor:
         return HiveExecutor(ME)
+
+    def snapshot_memory(self) -> object:
+        return {"rng": self._rng.getstate()}
+
+    def restore_memory(self, memory: Any) -> None:
+        self._rng.setstate(memory["rng"])
 
     def vlm_profile(self) -> VlmProfile | None:
         return None  # VLM は使わない(盤面は色と形で読む)

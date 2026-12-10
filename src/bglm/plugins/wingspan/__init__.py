@@ -10,6 +10,7 @@
 import os
 import random
 from collections.abc import Sequence
+from typing import Any
 
 from bglm.core.models import TimeBudget, VlmProfile
 from bglm.plugins.wingspan.logic.cards import default_table
@@ -58,13 +59,13 @@ class WingspanPlugin:
         table = default_table()
         self._rules = WingspanRules(table)
         tracker = Tracker()
+        self._tracker = tracker
+        self._rng = random.Random(seed)
         self._recognizer = WingspanRecognizer(
             me=0, table=table, tracker=tracker, resume=resume or resume_from_env()
         )
         self._executor = WingspanExecutor(self._recognizer, table, tracker)
-        self._strategy = SupportedStrategy(
-            WingspanStrategy(random.Random(seed), self._rules), self._executor
-        )
+        self._strategy = SupportedStrategy(WingspanStrategy(self._rng, self._rules), self._executor)
 
     def recognizer(self) -> WingspanRecognizer:
         return self._recognizer
@@ -77,6 +78,18 @@ class WingspanPlugin:
 
     def executor(self) -> WingspanExecutor:
         return self._executor
+
+    def snapshot_memory(self) -> object:
+        return {
+            "state": self._tracker.state,
+            "round_hint": self._tracker.round_hint,
+            "rng": self._rng.getstate(),
+        }
+
+    def restore_memory(self, memory: Any) -> None:
+        self._tracker.state = memory["state"]
+        self._tracker.round_hint = memory["round_hint"]
+        self._rng.setstate(memory["rng"])
 
     def vlm_profile(self) -> VlmProfile | None:
         return None  # VLM は使わない(札名は日本語の OCR、盤は色とテンプレートで読む)

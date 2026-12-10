@@ -1,7 +1,8 @@
 """保存した実行ログから、認識と思考を再実行する(入力は送らない)。
 
 保存した画像を `ReplayGameIo` で返し、プラグインの認識 → 合法手 → 思考をやり直して、
-ログの記録と一致するかを調べる。不具合の再現と、認識・思考を直した後の回帰確認に使う。
+ログの記録と一致するかを調べる。手ごとに、認識を呼ぶ直前の状態(直前の局面と、プラグインの記憶)を読み戻すので、
+途中の手だけでも再現できる。状態を記録していない古いログは、何も覚えていない状態から実行する。不具合の再現と、認識・思考を直した後の回帰確認に使う。
 """
 
 import json
@@ -10,9 +11,10 @@ from typing import Any
 
 from bglm.application.game_io import ReplayGameIo
 from bglm.application.serialization import jsonable, recognition_to_dict
+from bglm.application.snapshot import Snapshot, SnapshotError, load
 from bglm.core.errors import BglmError
 from bglm.core.models import Recognition, StepRecord, TimeBudget, UiKind
-from bglm.core.protocols import GamePlugin, RunReader
+from bglm.core.protocols import GamePlugin, ReplayablePlugin, RunReader
 
 
 class ReplayError(BglmError):
@@ -60,13 +62,27 @@ class Replayer:
                 raise ReplayError(f"{run_id} に手 {step} が無い")
         return [self._replay_step(run_id, record) for record in records]
 
+    def _restore(self, run_id: str, step: int) -> Any:
+        """プラグインの記憶を読み戻し、直前の局面を返す。"""
+        data = self._reader.memory(run_id, step)
+        if data is None:
+            return None
+        try:
+            snapshot: Snapshot = load(data)
+        except SnapshotError as e:
+            raise ReplayError(f"手 {step}: {e}") from e
+        if snapshot.memory is not None and isinstance(self._plugin, ReplayablePlugin):
+            self._plugin.restore_memory(snapshot.memory)
+        return snapshot.previous
+
     def _replay_step(self, run_id: str, record: StepRecord) -> ReplayStepResult:
         if not record.frame_paths:
             raise ReplayError(f"手 {record.step} に保存した画像が無い")
         frames = [self._reader.frame(run_id, path) for path in record.frame_paths]
         io = ReplayGameIo(frames)
+        previous = self._restore(run_id, record.step)
         recognizer = self._plugin.recognizer()
-        recognition = recognizer.observe(io, None)
+        recognition = recognizer.observe(io, previous)
         recognition_matches = _normalized(recognition_to_dict(recognition)) == record.recognition
 
         chosen: Any | None = None

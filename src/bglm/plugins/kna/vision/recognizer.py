@@ -55,27 +55,25 @@ class KnaRecognizer:
         self._memo = memo or Memo()
         self._board = rules.board
         self._sleep = sleep
-        self._saw_opponent = False  # 前の局面の後に、相手の手番(または開始の帯)を見た
-        self._turned = False  # 視点を戻す入力を送った
 
     def observe(self, io: GameIo, previous: KnaState | None) -> Recognition[KnaState]:
         image, dx = layout.normalize(io.capture().image)
         screen = screens.classify(image)
-        if screen is Screen.OBLIQUE and not self._turned:
-            self._turned = True
+        if screen is Screen.OBLIQUE and not self._memo.turned:
+            self._memo.turned = True
             x, y = layout.EYE_BUTTON
             io.perform(Tap(Point(x + dx, y)))
             self._sleep(SETTLE_SEC)
             image = layout.normalize(io.capture().image)[0]
             screen = screens.classify(image)
         if screen is not Screen.OBLIQUE:
-            self._turned = False
+            self._memo.turned = False
 
         if screen is Screen.OPPONENT:
-            self._saw_opponent = True
+            self._memo.saw_opponent = True
             return _result(UiKind.WAITING, screen.value)
         if screen is Screen.BANNER:  # 「KING'S TURN」。前の局面があれば、相手の手番が終わった合図
-            self._saw_opponent = self._saw_opponent or previous is not None
+            self._memo.saw_opponent = self._memo.saw_opponent or previous is not None
             return _result(UiKind.WAITING, screen.value)
         if screen is Screen.ANIMATING:
             return _result(UiKind.WAITING, screen.value)
@@ -105,7 +103,7 @@ class KnaRecognizer:
         return self._follow(previous, reading)
 
     def _first(self, reading: BoardReading) -> Recognition[KnaState]:
-        self._saw_opponent = False  # 前の局面が無ければ、追跡の対象も無い
+        self._memo.saw_opponent = False  # 前の局面が無ければ、追跡の対象も無い
         state = first_state(reading, self._board)
         if state is None:
             return _result(UiKind.UNKNOWN, Screen.BOARD.value, confidence=0.0, low=("hud",))
@@ -114,7 +112,7 @@ class KnaRecognizer:
     def _follow(self, previous: KnaState, reading: BoardReading) -> Recognition[KnaState]:
         read_round = reading.hud.round_no
         # ラウンドの数は11以降の見本が無いので、相手の手番の画面を見たことも合図にする
-        if self._saw_opponent or (read_round is not None and read_round > previous.round_no):
+        if self._memo.saw_opponent or (read_round is not None and read_round > previous.round_no):
             return self._new_round(previous, reading)
         candidates = [previous] + [
             self._rules.apply(previous, move)
@@ -137,7 +135,7 @@ class KnaRecognizer:
         card = reading.hud.card()
         if card is None or ended.card is not None or ended.expired:
             return _result(UiKind.UNKNOWN, Screen.BOARD.value, confidence=0.0, low=("round",))
-        self._saw_opponent = False
+        self._memo.saw_opponent = False
         return self._playable(draw(ended, card), reading)
 
     def _playable(self, state: KnaState, reading: BoardReading) -> Recognition[KnaState]:

@@ -34,6 +34,18 @@ class KnaPlugin:
     def executor(self) -> KnaExecutor:
         return KnaExecutor(self._rules, self._memo)
 
+    def snapshot_memory(self) -> object:
+        return {
+            "exhausted": self._memo.exhausted,
+            "saw_opponent": self._memo.saw_opponent,
+            "turned": self._memo.turned,
+        }
+
+    def restore_memory(self, memory: Any) -> None:
+        self._memo.exhausted = memory["exhausted"]
+        self._memo.saw_opponent = memory["saw_opponent"]
+        self._memo.turned = memory["turned"]
+
     def describe_recognition(self, recognition: Recognition[KnaState]) -> dict[str, Any]:
         return describe_recognition(recognition)
 
