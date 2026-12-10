@@ -64,7 +64,7 @@
 - [x] ユニットテスト: 追跡と全情報の視点の一致(無作為の 1000 マッチ。テストは300、1000 は 2026-12-09 に別途実行して一致)
 - [x] `logic/determinize.py`、`rollout.py`、`ismcts.py`、`strategy.py` とテスト
 - [x] `logic/simulation.py`: 固定シードの自己対戦の完走、探索が無作為の方針に勝ち越すこと(30 反復で無作為に 20/20、100 反復でプレイアウト方策に 20/24)
-- [ ] `logic/inference.py`(相手の手の推定)とテスト
+- [x] `logic/inference.py`(相手の手の推定)とテスト(2026-12-10。画面の読み取りは `Observation` で受ける。自分の見ていない補充の札も推定する。ラウンドが終わる手は扱わない)
 - [ ] `logic/bar_text.py`(バーの文言 ↔ 手)とテスト
 - [ ] `logic/rules.py`(`legal_moves`・`apply`・`diff`・`outcome`)とテスト
 
@@ -110,7 +110,7 @@
 ## 作業メモ(2026-12-09 フェーズ1 logic の途中経過)
 
 - 実装済み: `ruleset`、`models`、`actions`、`engine`、`knowledge`、`determinize`、`rollout`、`ismcts`、`strategy`、`simulation`(`plugins/jaipur/logic/`)。テスト 62 件(`tests/plugins/jaipur/unit/logic/`)
-- 未実装(フェーズ1の残り): `inference.py`、`bar_text.py`、`rules.py`。いずれも `JaipurState`・`UiPhase`(vision と実機の観測で決まる)や、未確認の交換・ラクダの操作の文言に依存するので、`RESULT.md` §3 を埋めてから
+- 未実装(フェーズ1の残り): `bar_text.py`、`rules.py`(`inference.py` は 2026-12-10 に実装)。いずれも `JaipurState`・`UiPhase`(vision と実機の観測で決まる)や、未確認の交換・ラクダの操作の文言に依存するので、`RESULT.md` §3 を埋めてから
 - 自己対戦で見つけた不具合: 勝ちが確定的な局面で、探索が交換を繰り返してラウンドが終わらず、手数の上限(300)に達した。ラウンド終了時の得点差を小さな重み(`margin_weight` 0.05)で値に混ぜて解消(`ismcts.py`)
 - 速度: 探索は約 330 反復/秒。持ち時間 5 秒で約 1600 反復
 - 未確認のルール 3 点(次ラウンドの先手、ラクダトークンを同点判定に数えるか、完全な同点の勝者)は `ruleset.json` の `unverified` に仮の値で置いた。実機で確かめる
