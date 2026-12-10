@@ -116,7 +116,7 @@ def test_acknowledge_taps_the_dismiss_point() -> None:
     assert result.success, result.reason
     (tap,) = io.sent
     assert isinstance(tap, Tap)
-    assert (tap.at.x, tap.at.y) == (1216 + 0, 540)
+    assert (tap.at.x, tap.at.y) == (600, 640)
 
 
 def test_acknowledge_refuses_a_board() -> None:

@@ -88,7 +88,7 @@ def test_round_card_is_dismissed_then_the_mismatch_with_the_screen_stops(tmp_pat
         NoWaitPlugin(initial), screens("p0_111_round1", "p0_113_planning"), tmp_path
     )
 
-    assert actions == [Tap(Point(1216, 540))]
+    assert actions == [Tap(Point(600, 640))]
     assert summary.steps == 1 and summary.stop_reason is StopReason.UNKNOWN_SCREEN
     problems = load_steps(tmp_path / RUN_ID)[-1].recognition["low_confidence"]
     assert any("手番の丸" in p for p in problems), problems
