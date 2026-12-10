@@ -44,6 +44,10 @@ def score_for_king(
     assassin_ap: int,
     weights: Weights,
 ) -> float:
+    """`groups` は、手番の最初の事実から作った暗殺者の候補の組。先読みの局面でも同じ組を使う。
+
+    先読みで捕らえた・倒した結果、3人とも除かれる組は、その組なら King の勝ちと数える(p.8)。
+    """
     side = winner(state)
     if side is not None:
         return WIN if side is Side.KING else -WIN
@@ -51,8 +55,12 @@ def score_for_king(
     costs = approach_costs(state, board)
     by_id = {p.id: costs.get(p.cell, FAR) for p in state.pieces}
     removed_ids = state.captured | state.slain
-    deaths = wounds = removed = 0.0
+    deaths = wounds = removed = wins = 0.0
     for group in groups:
+        if group <= removed_ids:
+            wins += 1
+            removed += len(group)
+            continue
         nearest = min((by_id.get(i, FAR) for i in group), default=FAR)
         possible = _wounds_possible(nearest, assassin_ap)
         wounds += possible
@@ -73,7 +81,8 @@ def score_for_king(
     rounds_left = state.total_rounds - state.round_no + 1
     urgency = 1.0 + max(0, 8 - rounds_left) * 0.5
     return (
-        -w["death"] * deaths / count
+        w["win"] * wins / count
+        - w["death"] * deaths / count
         - w["wound"] * wounds / count
         - w["wounded"] * state.wounds
         - w["distance"] * urgency * gate_distance(state, board)

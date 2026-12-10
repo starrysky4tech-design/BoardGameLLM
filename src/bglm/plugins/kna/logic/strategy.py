@@ -60,13 +60,12 @@ class KnaStrategy:
         if root.card is None:
             raise ValueError("ラウンドカードが無い局面では選べない")
         ap = root.card.assassin_ap
-        cache: dict[tuple[frozenset[int], frozenset[int]], list[frozenset[int]]] = {}
+        # 組は今の事実から一度だけ作る。先読みの局面から作り直すと、その行動で勝てる組が
+        # 「終局していないのだから無い」と外れ、捕縛や撃破が損に見える
+        groups = hypotheses(root)
 
         def score(state: KnaState) -> float:
-            known = (state.captured, state.slain)
-            if known not in cache:
-                cache[known] = hypotheses(state)
-            return score_for_king(state, self._rules.board, cache[known], ap, self._weights)
+            return score_for_king(state, self._rules.board, groups, ap, self._weights)
 
         return score
 

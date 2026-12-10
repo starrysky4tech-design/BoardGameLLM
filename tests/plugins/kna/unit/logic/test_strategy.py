@@ -5,7 +5,17 @@ from random import Random
 import pytest
 
 from bglm.core.models import TimeBudget
-from bglm.plugins.kna.logic.models import AttackKing, Cell, Reveal, Side, Step
+from bglm.plugins.kna.logic.belief import hypotheses
+from bglm.plugins.kna.logic.evaluation import load_weights, score_for_king
+from bglm.plugins.kna.logic.models import (
+    AttackKing,
+    Capture,
+    Cell,
+    FinishTurn,
+    Reveal,
+    Side,
+    Step,
+)
 from bglm.plugins.kna.logic.rules import KnaRules
 from bglm.plugins.kna.logic.simulation import RandomPolicy, play_game
 from bglm.plugins.kna.logic.strategy import KnaStrategy
@@ -64,3 +74,25 @@ def test_search_king_beats_random_assassins_more_often_than_not() -> None:
         result = play_game(rules, KnaStrategy(rules), RandomPolicy(rng), rng, think_sec=5.0)
         wins += result.winner is Side.KING
     assert wins >= 1
+
+
+def test_capture_that_may_complete_the_three_assassins_is_not_penalized() -> None:
+    """2人を除いた後の捕縛は、3人目なら勝ち(p.6、p.8)。先読みで、その組を外して数えてはいけない。"""
+    rules = KnaRules(board(".....", ".....", "....G"))
+    state = king_turn(
+        king(0, 2),
+        knight(1, 2, 0),
+        citizen(10, 3, 0),
+        citizen(11, 0, 0),
+        captured=frozenset({8, 9}),
+    )
+    groups = hypotheses(state)
+    after = rules.apply(state, Capture(1, 10))
+    weights = load_weights()
+    gain = score_for_king(after, rules.board, groups, 5, weights) - score_for_king(
+        state, rules.board, groups, 5, weights
+    )
+    assert gain >= weights.king["win"] / len(groups)
+    assert (
+        KnaStrategy(rules).choose(state, rules.legal_moves(state), TimeBudget(5.0)) != FinishTurn()
+    )
