@@ -74,6 +74,7 @@ REFERENCES = {
     "5,9=redhead 6,3=orchard 7,1=vest 7,5=hunter 9,5=beggar",
     "h_006": "1,2=orchard 1,7=vest 2,5=merchant 3,8=redhead 4,3=baker 5,5=beggar 5,7=monk "
     "5,9=hunter 6,3=green 7,1=smith 7,5=purple 9,5=scarf",
+    "y_orchard": "1,9=orchard",  # 赤い果物で redhead に似た向き(2026-12-10、信頼度0.49で停止)
 }
 
 

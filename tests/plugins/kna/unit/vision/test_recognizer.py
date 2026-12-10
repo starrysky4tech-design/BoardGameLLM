@@ -11,7 +11,9 @@ from scripts.kna.build_eval_set import board_elements
 
 from bglm.core.models import Frame, InputAction, Recognition, UiKind
 from bglm.plugins.kna import create_plugin
-from bglm.plugins.kna.logic.models import KnaState
+from bglm.plugins.kna.logic.board import load_board
+from bglm.plugins.kna.logic.models import Cell, KnaState
+from bglm.plugins.kna.vision import appearance, layout
 from bglm.plugins.kna.vision.appearance import citizen_name, references
 from bglm.plugins.kna.vision.recognizer import KnaRecognizer
 from bglm.toolkit.images import load_image
@@ -133,3 +135,16 @@ def test_win_screen_is_game_over_with_a_win() -> None:
     assert result.ui.kind is UiKind.GAME_OVER
     assert result.state is not None
     assert create_plugin().rules().outcome(result.state) == "win"
+
+
+def test_orchard_on_the_roof_is_not_taken_for_redhead() -> None:
+    """果物の赤で redhead に似た向き。信頼度が0.49になり、対局が止まった(2026-12-10)。"""
+    path = Path(__file__).resolve().parents[5] / "datasets/raw/kna/feasibility/y_orchard.png"
+    image = load_image(path)
+    if image is None:
+        pytest.skip("実機の取得画像が無い")
+    board = load_board("calamity_market")
+    found = appearance.feature(layout.normalize(image)[0], *layout.cell_center(board, Cell(1, 9)))
+    scores = appearance.similarities(found)
+    best = max(scores, key=lambda number: scores[number])
+    assert appearance.citizen_name(best) == "orchard"
