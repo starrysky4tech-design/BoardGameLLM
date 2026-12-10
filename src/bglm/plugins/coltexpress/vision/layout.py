@@ -72,7 +72,8 @@ BUTTONS: dict[str, Point] = {
     "create_players_4": (1017, 870),
     "create_play": (1932, 362),
     "draw_cards": (1912, 990),
-    "dismiss_card": (600, 640),  # ラウンドカードの表示は、札の外の盤をタップして閉じる(中央では閉じない)
+    # ラウンドカードの表示は、札の外の盤をタップして閉じる(中央では閉じない)
+    "dismiss_card": (600, 640),
     "result_menu": (950, 875),
 }
 SELECT_X = {"doc": 502, "cheyenne": 802, "tuco": 1102, "belle": 1402, "django": 1696, "ghost": 1996}

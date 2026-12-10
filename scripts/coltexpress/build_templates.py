@@ -30,6 +30,23 @@ HAND_X = {"move": 1130, "floor": 1238, "rob": 1347, "fire": 1453, "punch": 1562,
 
 # (group, name, 元の画面, 領域)
 SPECS: list[tuple[str, str, str, Box]] = [
+    # 盤の盗賊と保安官(頭と胸)。左右の反転は読むときに作る
+    ("bandits", "ghost", "c0_012_myturn", (736, 612, 764, 662)),
+    ("bandits", "belle", "c0_012_myturn", (826, 609, 856, 665)),
+    ("bandits", "django", "c0_012_myturn", (1240, 592, 1274, 646)),
+    ("bandits", "cheyenne", "c0_012_myturn", (1344, 603, 1370, 652)),
+    ("bandits", "doc", "p0_023", (727, 604, 757, 648)),
+    ("bandits", "tuco", "p0_023", (1336, 596, 1366, 645)),
+    ("bandits", "marshal", "c0_013_drag_front", (1240, 598, 1270, 650)),
+    # 床の略奪品。purses は 2 個以上の束、purse は 1 個の袋
+    ("floor", "gem", "c0_012_myturn", (622, 755, 672, 795)),
+    ("floor", "gems", "c0_013_drag_front", (738, 734, 816, 768)),
+    ("floor", "purses", "c0_012_myturn", (752, 740, 808, 766)),
+    ("floor", "purse", "p0_119_middle", (1290, 745, 1345, 792)),
+    ("floor", "strongbox", "c0_013_drag_front", (1222, 762, 1288, 796)),
+    # 床の数(白字に茶の縁)。2 と 5 以上は見本が無い
+    ("floor_digits", "3", "c0_012_myturn", (1303, 768, 1333, 806)),
+    ("floor_digits", "4", "c0_012_myturn", (755, 768, 789, 806)),
     ("screens", "error", "p0_104_trophy", layout.ERROR_BOX),
     ("screens", "winner", "p0_172_end", layout.WINNER_BOX),
     ("screens", "title_menu", "p0_001", layout.TITLE_BOX),
