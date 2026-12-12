@@ -96,7 +96,7 @@ def _check_progress(state: ColtState, reading: FrameReading) -> list[str]:
     problems: list[str] = []
     banner, track = reading.banner, reading.track
     if banner is not None:
-        if banner.round_number - 1 != state.round_index:
+        if banner.round_number is not None and banner.round_number - 1 != state.round_index:
             problems.append(f"ラウンド: 画面 {banner.round_number}、追跡 {state.round_index + 1}")
         if state.phase in (Phase.PLANNING, Phase.EXECUTION) and banner.phase is not state.phase:
             problems.append(f"フェイズ: 画面 {banner.phase.value}、追跡 {state.phase.value}")

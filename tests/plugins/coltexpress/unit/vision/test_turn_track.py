@@ -67,3 +67,8 @@ def test_blank_screen_reads_nothing() -> None:
 
     assert read_banner(blank) is None
     assert read_turn_track(blank) is None
+
+
+def test_loot_count_over_the_round_number_keeps_the_phase() -> None:
+    # 寄った視点で、床の略奪品の数字がラウンドの数字に重なる(実機 20261212)。フェイズだけは読める
+    assert read_banner(_load("c5_tunnel_rob_choice")) == Banner(None, EXEC)

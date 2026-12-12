@@ -210,7 +210,12 @@ class ColtRecognizer:
             return _result(UiKind.WAITING, screen)
         if banner.phase is Phase.EXECUTION:
             return self._execution(reading, sight)
-        current = banner.round_number - 1
+        # ラウンドの数字が読めない画面は、追跡のラウンドと同じとみなす
+        current = (
+            self._memo.nodes[0].state.round_index
+            if banner.round_number is None
+            else banner.round_number - 1
+        )
         if any(
             n.state.phase is not Phase.PLANNING or n.state.round_index != current
             for n in self._memo.nodes

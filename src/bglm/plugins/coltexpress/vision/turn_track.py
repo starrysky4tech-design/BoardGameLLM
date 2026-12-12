@@ -33,7 +33,7 @@ class TurnTrack:
 
 @dataclass(frozen=True)
 class Banner:
-    round_number: int  # 1〜5
+    round_number: int | None  # 1〜5。略奪品の数字が重なって読めないときは None
     phase: Phase  # PLANNING か EXECUTION
 
 
@@ -118,6 +118,6 @@ def read_banner(image: NDArray[np.uint8]) -> Banner | None:
         return None
     number = _banner_part(image, layout.BANNER_ROUND_BOX, "banner_round", offset)
     phase = _banner_part(image, layout.BANNER_PHASE_BOX, "banner_phase", offset)
-    if number is None or phase is None:
+    if phase is None:
         return None
-    return Banner(int(number), Phase(phase))
+    return Banner(None if number is None else int(number), Phase(phase))
