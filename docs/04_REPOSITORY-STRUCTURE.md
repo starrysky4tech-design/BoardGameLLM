@@ -166,7 +166,7 @@ scripts/
 │   ├── observe.py          # 入力を送らず画面を保存する(--game で指定)
 │   ├── record_session.py   # 人が遊んでいる間の画面の記録(素材集め)
 │   └── step_once.py        # 実機で1手だけ、認識 → 思考 → 操作(--game で指定。GamePlugin の形のゲーム)
-└── <game>/                 # そのゲーム専用(kahuna: 認識素材の収集・テンプレート作成など。coltexpress: テンプレート作成、評価セットでの認識の採点、自己対戦による方針の比較、画面の撮影)
+└── <game>/                 # そのゲーム専用(kahuna: 認識素材の収集・テンプレート作成など。coltexpress: テンプレート作成、評価セットでの認識の採点、自己対戦による方針の比較、画面の撮影、対局の開始(`start_game.py`)と終局後の後始末(`finish_game.py`、画面送りは `flow.py`))
     └── step_hooks.py       # step_once へのゲーム固有の差し込み(任意。kahuna: 引く操作が残っている印、hive: 初期状態から読む)
 ```
 
