@@ -142,7 +142,10 @@ def reach(
             for p in node.state.stack
         ):
             continue
-        if turn is not None and node.state.stack and node.state.stack[0].turn > turn:
+        # 選択の途中(pending)は、先頭のカードがすでに先のターンでも、解決中のカードは今のターンの
+        # ものなので、止めない
+        head = node.state.stack[0] if node.state.stack else None
+        if turn is not None and node.state.pending is None and head and head.turn > turn:
             continue
         for after, shown in successors(rules, node):
             total = seen[key(node)] + shown
@@ -250,7 +253,15 @@ def matches(node: Node, sight: Sight, moving: bool = False) -> bool:
     shown = _shown_owners(node)
     names = {state.players[owner].character.value for owner, _ in shown}
     executing = state.phase is Phase.EXECUTION
-    if executing and sight.active is not None and shown and sight.active not in names:
+    # 自分の「3 枚引く」の番は、解決するカードが無いので、手番の丸だけが自分になる
+    my_draw = sight.card is None and sight.active == state.players[state.me].character.value
+    if (
+        executing
+        and sight.active is not None
+        and shown
+        and sight.active not in names
+        and not my_draw
+    ):
         return False
     if sight.card is not None:  # ラウンドを終えた候補でも、最後のカードは画面に残る
         card, owner = sight.card
