@@ -15,3 +15,5 @@ __pycache__/
 scratchpad_*
 # Claude Code の個人設定(権限の許可リスト)
 .claude/settings.json
+# 対局の保存データ(Monopoly の再開用。状態を含むのでコミットしない)
+*.pkl
