@@ -102,6 +102,7 @@ class ColtRecognizer:
         self._me = me
         self._sleep = sleep
         self._unreadable = 0
+        self._scanned = -1  # 盤を撮り直したラウンド(0 始まり)
 
     def observe(self, io: GameIo, previous: ColtState | None) -> Recognition[ColtState]:
         image = io.capture().image
@@ -213,14 +214,16 @@ class ColtRecognizer:
             n.state.phase is not Phase.PLANNING or n.state.round_index != current
             for n in self._memo.nodes
         ):
-            return self._new_round(reading, sight, current)
-        return self._planning(reading, sight)
+            return self._new_round(io, image, reading, sight, current)
+        return self._planning(io, image, reading, sight)
 
     def _my_circle(self, reading: FrameReading) -> bool:
         panels = () if reading.hud is None else reading.hud.panels
         return any(p.active and p.character == self._me for p in panels)
 
-    def _planning(self, reading: FrameReading, sight: Sight) -> Recognition[ColtState]:
+    def _planning(
+        self, io: GameIo, image: NDArray[np.uint8], reading: FrameReading, sight: Sight
+    ) -> Recognition[ColtState]:
         screen = reading.kind.value
         if not self._my_circle(reading):
             return _result(UiKind.WAITING, screen)
@@ -243,10 +246,46 @@ class ColtRecognizer:
             and tracking.cars_match(n.state, sight.cars)
         ]
         self._memo.nodes = tuple(seen or found)
+        self._rescan(io, image, reading)
         state = self._memo.nodes[0].state
         if problems := recognizer.check(state, reading):
             return _stop(screen, *problems)
         return _result(UiKind.PLAYABLE, screen, state, reading.confidence)
+
+    def _rescan(self, io: GameIo, image: NDArray[np.uint8], reading: FrameReading) -> None:
+        """ラウンドの最初の自分の番で、盤を端から端まで撮り、映っていない車両の読み取りで候補を絞る。
+
+        相手の位置は、画面に映る 3 両ほどでしか確かめられない。外れた車両にいる相手の違いが
+        ラウンドごとに積み重なり、候補が増え続けるのを防ぐ。合う候補が無ければ絞らない。
+        """
+        nodes = self._memo.nodes
+        state = nodes[0].state
+        offset = layout.content_offset(image)
+        if (
+            not self._scan_board
+            or len(nodes) <= 1
+            or offset is None
+            or reading.markers
+            or self._scanned >= state.round_index
+        ):
+            return
+        self._scanned = state.round_index
+        total = state.cars
+        sights = []
+        for frame in board_scan.scan(io, offset, total, self._sleep):
+            shot = recognizer.read_frame(frame)
+            if shot.kind is ScreenKind.TABLE:
+                sights.append(read_sight(shot, frame, total))
+        narrowed = tuple(
+            n
+            for n in nodes
+            if all(
+                tracking.players_match(n.state, s.players) and tracking.cars_match(n.state, s.cars)
+                for s in sights
+            )
+        )
+        if narrowed:
+            self._memo.nodes = narrowed
 
     def _fill_hand(self, state: ColtState, reading: FrameReading) -> ColtState:
         """3 枚引いた後の手札は、画面から入れる。"""
@@ -259,7 +298,12 @@ class ColtRecognizer:
         return state.with_player(state.me, replace(mine, hand=hand))
 
     def _new_round(
-        self, reading: FrameReading, sight: Sight, current: int
+        self,
+        io: GameIo,
+        image: NDArray[np.uint8],
+        reading: FrameReading,
+        sight: Sight,
+        current: int,
     ) -> Recognition[ColtState]:
         screen = reading.kind.value
         if not self._my_circle(reading):
@@ -292,7 +336,7 @@ class ColtRecognizer:
         self._memo.nodes = tuple(
             dict.fromkeys(Node(self._rules.start_round(n.state, card, hand)) for n in dealing)
         )
-        return self._planning(reading, sight)
+        return self._planning(io, image, reading, sight)
 
     def _watch(self, reading: FrameReading, sight: Sight) -> Recognition[ColtState]:
         """実行フェイズの、選ぶ場面でない画面。見えたものに合う候補へ絞って待つ。"""

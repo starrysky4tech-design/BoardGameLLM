@@ -138,3 +138,27 @@ def test_unknown_screen_is_captured_again_before_stopping() -> None:
 
     assert result.ui.screen == "card_planning"
     assert io.actions == []
+
+
+def test_rescan_drops_candidates_that_disagree_with_cars_out_of_view() -> None:
+    from dataclasses import replace
+
+    from bglm.plugins.coltexpress.logic.tracking import Node
+    from bglm.plugins.coltexpress.vision import recognizer as reader
+
+    watcher = recognizer()
+    truth = watcher.observe(
+        ScriptedIo("c0_012_myturn", "c0_015_drag_rear", "c0_012_myturn", "c0_013_drag_front"), None
+    ).state
+    assert truth is not None
+    # ゴースト(0 番)が、画面に映らない端の車両にいたとする候補
+    moved = truth.with_player(0, replace(truth.players[0], spot=Spot(4)))
+    watcher._memo.nodes = (Node(moved), Node(truth))
+    watcher._scanned = -1
+    image = load("c0_012_myturn")
+    io = ScriptedIo("c0_015_drag_rear", "c0_013_drag_front")
+
+    watcher._rescan(io, image, reader.read_frame(image))
+
+    assert [n.state for n in watcher._memo.nodes] == [truth]
+    assert io.actions and all(isinstance(a, Drag) for a in io.actions)
