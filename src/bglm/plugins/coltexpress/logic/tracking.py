@@ -106,6 +106,18 @@ def successors(rules: ColtRules, node: Node) -> list[tuple[Node, int]]:
     return found
 
 
+def unobserved_bullets_dropped(state: ColtState) -> ColtState:
+    """相手の受けた弾の数と中立の弾を無視した盤面。候補を同じとみなす比較にだけ使う。
+
+    撃たれた相手が違うだけの候補は、画面のどこにも差が出ない(弾のカードは相手が出せず、
+    山札の枚数にしか効かない)。1 発ごとに候補が相手の人数ぶん増えるのを防ぐ。
+    """
+    players = tuple(
+        p if i == state.me else replace(p, bullets_received=0) for i, p in enumerate(state.players)
+    )
+    return replace(state, players=players, neutral_bullets=0)
+
+
 def reach(
     rules: ColtRules,
     nodes: Iterable[Node],
@@ -126,7 +138,8 @@ def reach(
     """
 
     def key(node: Node) -> object:
-        return node if awaiting is None else node.state
+        state = unobserved_bullets_dropped(node.state)
+        return (state, node.resolved) if awaiting is None else state
 
     def spent(state: ColtState) -> bool:
         return bullets is not None and any(

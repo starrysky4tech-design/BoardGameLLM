@@ -106,3 +106,10 @@ def test_a_zoomed_out_view_is_read_at_the_normal_scale() -> None:
     assert cars[3].marshal and cars[3].floor == Floor(gems=0, purses=3, strongbox=False)
     assert cars[4].bandits == (("doc", True),)
     assert cars[4].floor == Floor(gems=0, purses=0, strongbox=True)
+
+
+def test_one_stray_thin_band_does_not_make_a_zoomed_in_view_zoomed_out() -> None:
+    # 寄った画面(帯 643 が 4 本)に、324 の帯が 1 行だけある(実機 20261212)。倍率は多い方で決める
+    train = find_train(load("c5_zoomed_with_stray_band"), CARS)
+
+    assert train is not None and train.zoom == pytest.approx(1.476)
