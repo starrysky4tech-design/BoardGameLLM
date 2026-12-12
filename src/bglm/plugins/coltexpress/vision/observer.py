@@ -29,6 +29,7 @@ from bglm.plugins.coltexpress.logic.models import (
     ColtMove,
     ColtState,
     Phase,
+    RoundCard,
 )
 from bglm.plugins.coltexpress.logic.rules import ColtRules
 from bglm.plugins.coltexpress.logic.tracking import Node, Sight
@@ -328,14 +329,10 @@ class ColtRecognizer:
         ]
         if not dealing:
             return _stop(screen, "前のラウンドの終わりが、画面と合わない")
-        mine = dealing[0].state.players[dealing[0].state.me]
-        hand = _with_bullets(reading, mine, cards.hand_size(mine))
-        if hand is None:
+        started = start_rounds(self._rules, dealing, reading, reading.track.card)
+        if not started:
             return _stop(screen, "配られた手札を読めない")
-        card = reading.track.card
-        self._memo.nodes = tuple(
-            dict.fromkeys(Node(self._rules.start_round(n.state, card, hand)) for n in dealing)
-        )
+        self._memo.nodes = started
         return self._planning(io, image, reading, sight)
 
     def _watch(self, reading: FrameReading, sight: Sight) -> Recognition[ColtState]:
@@ -390,6 +387,23 @@ class ColtRecognizer:
         for row, name in enumerate(result.low_confidence[:6]):
             cv2.putText(image, name[:60], (20, 80 + 36 * row), 0, 0.8, (0, 0, 255), 2)
         return image
+
+
+def start_rounds(
+    rules: ColtRules, dealing: list[Node], reading: FrameReading, card: RoundCard
+) -> tuple[Node, ...]:
+    """配り直しの候補を、画面の手札と合うものだけ、新しいラウンドへ進める。
+
+    手札の弾は、読めた枚数が足りない分で数える。受けた弾が足りない候補(自分の受けた弾の数が違う)は、
+    正しくても別の候補と同じ手札にはならないので、候補ごとに判定する。1 つも合わなければ空。
+    """
+    started: dict[Node, None] = {}
+    for node in dealing:
+        mine = node.state.players[node.state.me]
+        hand = _with_bullets(reading, mine, cards.hand_size(mine))
+        if hand is not None:
+            started[Node(rules.start_round(node.state, card, hand))] = None
+    return tuple(started)
 
 
 def _with_bullets(reading: FrameReading, mine: Bandit, size: int) -> tuple[Card, ...] | None:
