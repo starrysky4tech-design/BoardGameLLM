@@ -143,3 +143,37 @@ def test_someone_may_be_hidden_behind_a_bandit_who_is_shown() -> None:
     assert tracking.cars_match(current, (_car(0, 1, ("django",), marshal=False),))
     assert not tracking.cars_match(current, (_car(0, 1, (), marshal=False),))
     assert not tracking.cars_match(current, (_car(0, 1, ("tuco",), marshal=False),))
+
+
+def test_a_selection_in_progress_is_expanded_even_if_the_next_card_is_of_a_later_turn() -> None:
+    # 相手(ドク)の移動を選んでいる最中。解決中のカードは場から外れ、場の先頭は次のターンのカード。
+    # 先頭が先のターンでも、いま選んでいるカードは今のターンのものなので、選択の先へ展開する
+    current = _start(PlayedCard(0, Card.MOVE), replace(PlayedCard(1, None), turn=1))
+    assert current.pending is not None and current.pending.actor == 0
+    assert [p.turn for p in current.stack] == [1]
+
+    reached = tracking.reach(RULES, [Node(current)], turn=0)
+
+    assert reached is not None and len(reached) > 1
+    assert any(n.state.players[0].spot != current.players[0].spot for n in reached)
+
+
+def test_a_head_card_of_a_later_turn_still_stops_when_nothing_is_being_selected() -> None:
+    later = replace(PlayedCard(0, None), turn=1)
+    current = _start(later)
+    assert current.pending is None
+
+    assert tracking.reach(RULES, [Node(current)], turn=0) == [Node(current)]
+
+
+def test_my_draw_turn_shows_only_my_circle() -> None:
+    # ドクの移動を解決中の候補。画面は、自分(ジャンゴ)が「3 枚引く」の番で、解決中のカードが無く、
+    # 手番の丸だけが自分になっている
+    node = Node(_start(PlayedCard(0, Card.MOVE)))
+
+    assert tracking.matches(node, Sight(active="django"))
+    # 自分以外の丸は、解決中の持ち主(ドク)と違えば合わない
+    assert not tracking.matches(node, Sight(active="tuco"))
+    # 解決中のカードが読めているときは、自分の丸でも持ち主と違えば合わない
+    assert not tracking.matches(node, Sight(active="django", card=(Card.MOVE, "doc")))
+    assert tracking.matches(node, Sight(active="doc", card=(Card.MOVE, "doc")))
