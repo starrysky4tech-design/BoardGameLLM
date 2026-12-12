@@ -44,6 +44,7 @@ STOPPING_SCREENS = {ScreenKind.SELECT, ScreenKind.PAUSE, ScreenKind.ERROR, Scree
 OVER_SCREENS = {ScreenKind.WINNER, ScreenKind.RESULT}
 CARD_SCREENS = {ScreenKind.CARD_PLANNING, ScreenKind.CARD_EXECUTION}
 STABLE_SEC = 0.7  # この間をあけて撮り直し、同じに読めたら使う
+BACKLOG_MAX = 200  # 待ちの間の画面を溜める上限(2 秒に 1 枚で約 7 分)
 UNKNOWN_TRIES = 5  # 種類の分からない画面(札が出てくる途中など)は、この回数まで撮り直す
 UNREADABLE_LIMIT = 10  # 自分の番で、配り直し後の表示を続けてこの回数読めなければ止める
 
@@ -104,6 +105,7 @@ class ColtRecognizer:
         self._sleep = sleep
         self._unreadable = 0
         self._scanned = -1  # 盤を撮り直したラウンド(0 始まり)
+        self._backlog: list[Sight] = []  # 撮ってまだ絞り込みに使っていない、待ちの間の画面
 
     def observe(self, io: GameIo, previous: ColtState | None) -> Recognition[ColtState]:
         image = io.capture().image
@@ -203,6 +205,7 @@ class ColtRecognizer:
         sight = read_sight(reading, image, total)
         if banner.phase is Phase.EXECUTION and not reading.markers:
             return self._watch(reading, sight)
+        self._catch_up()
         self._sleep(STABLE_SEC)
         again = io.capture().image
         second = recognizer.read_frame(again)
@@ -346,9 +349,18 @@ class ColtRecognizer:
         self._end_planning()
         if not self._memo.nodes:
             return _stop(screen, "自分の計画の番が残っているのに、実行フェイズになった")
-        if narrowed := tracking.narrow(self._rules, list(self._memo.nodes), sight):
-            self._memo.nodes = tuple(narrowed)
+        # 絞り込みは重く、その間に相手のカードが何枚も進んで撮り逃す。撮るだけにして、自分の番で使う
+        if not self._backlog or self._backlog[-1] != sight:
+            self._backlog.append(sight)
+            del self._backlog[:-BACKLOG_MAX]
         return _result(UiKind.WAITING, screen)
+
+    def _catch_up(self) -> None:
+        """待ちの間に撮った画面を、撮った順に絞り込みへ使う。"""
+        backlog, self._backlog = self._backlog, []
+        for sight in backlog:
+            if narrowed := tracking.narrow(self._rules, list(self._memo.nodes), sight):
+                self._memo.nodes = tuple(narrowed)
 
     def _execution(self, reading: FrameReading, sight: Sight) -> Recognition[ColtState]:
         """自分が選ぶ場面。"""

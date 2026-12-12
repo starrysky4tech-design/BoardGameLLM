@@ -162,3 +162,29 @@ def test_rescan_drops_candidates_that_disagree_with_cars_out_of_view() -> None:
 
     assert [n.state for n in watcher._memo.nodes] == [truth]
     assert io.actions and all(isinstance(a, Drag) for a in io.actions)
+
+
+def test_watching_only_keeps_the_screens_until_the_next_decision() -> None:
+    from dataclasses import replace
+
+    from tests.plugins.coltexpress.unit.logic.test_tracking import _car, _spots, _start
+
+    from bglm.plugins.coltexpress.logic.models import PlayedCard
+    from bglm.plugins.coltexpress.logic.tracking import Node, Sight
+    from bglm.plugins.coltexpress.vision.recognizer import FrameReading, ScreenKind
+    from bglm.plugins.coltexpress.vision.turn_track import Banner
+
+    watcher = recognizer(scan=False)
+    watcher._memo.nodes = (Node(_start(PlayedCard(0, None))),)
+    before = watcher._memo.nodes
+    moved = Sight(cars=(_car(0, 1, ()), _car(1, 2, ("doc",))))
+    banner = Banner(1, Phase.EXECUTION)
+    reading = replace(FrameReading(ScreenKind.TABLE, 1.0), banner=banner)
+
+    for _ in range(2):  # 同じ画面は 1 枚にまとめる
+        assert watcher._watch(reading, moved).ui.kind is UiKind.WAITING
+
+    assert watcher._memo.nodes == before and watcher._backlog == [moved]
+    watcher._catch_up()
+    assert _spots(list(watcher._memo.nodes)) == {(Spot(2), Spot(0, roof=True))}
+    assert watcher._backlog == []
