@@ -71,13 +71,15 @@ def _runs(line: NDArray[np.bool_]) -> list[tuple[int, int]]:
 
 
 def _zoom(grey: NDArray[np.bool_]) -> float:
+    """帯の幅の本数で、倍率を決める。他の物が 1 行だけ同じ幅に見えることがあるので、多い方を取る。"""
+    near, far = 0, 0
     for y in SEARCH_ROWS:
         for a, b in _runs(grey[y]):
-            if abs(b - a - ZOOM_ONLY_FLAT) <= FLAT_TOLERANCE:
-                return ZOOM
-            if abs(b - a - ZOOM_OUT_ONLY_FLAT) <= FLAT_TOLERANCE:
-                return ZOOM_OUT
-    return 1.0
+            near += abs(b - a - ZOOM_ONLY_FLAT) <= FLAT_TOLERANCE
+            far += abs(b - a - ZOOM_OUT_ONLY_FLAT) <= FLAT_TOLERANCE
+    if max(near, far) == 0:
+        return 1.0
+    return ZOOM if near >= far else ZOOM_OUT
 
 
 def _anchor(grey: NDArray[np.bool_], zoom: float) -> tuple[int, int] | None:
