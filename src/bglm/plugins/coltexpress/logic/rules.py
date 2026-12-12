@@ -21,6 +21,7 @@ from bglm.plugins.coltexpress.logic.models import (
     Phase,
     PlayCard,
     PlayedCard,
+    RoundCard,
     Turn,
 )
 
@@ -76,13 +77,33 @@ class ColtRules:
         )
         return self._skip_stuck(state)
 
+    def start_round(
+        self, state: ColtState, round_card: RoundCard, hand: tuple[Card, ...]
+    ) -> ColtState:
+        """実機の追跡用の配り直し。自分の手札は画面から、相手は枚数だけが分かる。"""
+        if state.phase is not Phase.DEAL:
+            raise ValueError(f"配る場面ではない: {state.phase}")
+        players = tuple(
+            replace(
+                b,
+                hand=hand if i == state.me else None,
+                hand_count=len(hand) if i == state.me else cards.hand_size(b),
+                deck=None,
+            )
+            for i, b in enumerate(state.players)
+        )
+        r = state.round_index
+        rounds = (*state.rounds[:r], round_card, *state.rounds[r + 1 :])
+        state = replace(state, players=players, rounds=rounds, phase=Phase.PLANNING)
+        return self._skip_stuck(replace(state, turn_index=0, seat=0, repeat=0, stack=()))
+
     def _plan(self, state: ColtState, move: ColtMove) -> ColtState:
         index = _planner(state)
         bandit = state.players[index]
         if isinstance(move, DrawCards):
             state = state.with_player(index, cards.draw(bandit, cards.deck_count(state, index)))
         elif isinstance(move, PlayCard):
-            played = PlayedCard(index, move.card, move.face_down)
+            played = PlayedCard(index, move.card, move.face_down, state.turn_index)
             state = state.with_player(index, cards.discard_from_hand(bandit, move.card))
             state = replace(state, stack=(*state.stack, played))
         else:
@@ -99,7 +120,7 @@ class ColtRules:
         if index == state.me:
             raise ValueError("自分の番は進められない")
         hidden = state.round_card.turns[state.turn_index] is Turn.TUNNEL
-        played = PlayedCard(index, None, hidden)
+        played = PlayedCard(index, None, hidden, state.turn_index)
         return self._next_turn(replace(state, stack=(*state.stack, played)))
 
     def _next_turn(self, state: ColtState) -> ColtState:

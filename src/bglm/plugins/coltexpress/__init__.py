@@ -1,6 +1,6 @@
 """Colt Express のプラグイン。`create_plugin()` を registry が動的に読み込む。
 
-認識は、実行フェイズの相手の選択をまたぐ追跡ができないので、そこで止まる(`vision/observer.py`)。
+相手の手番は、あり得る盤面の候補を持って追跡する(`vision/observer.py`、`logic/tracking.py`)。
 """
 
 import random
@@ -38,10 +38,15 @@ class ColtPlugin:
         return RecordingExecutor(ColtExecutor(), self._memo)
 
     def snapshot_memory(self) -> object:
-        return {"move": self._memo.move, "rng": self._rng.getstate()}
+        return {
+            "move": self._memo.move,
+            "nodes": self._memo.nodes,
+            "rng": self._rng.getstate(),
+        }
 
     def restore_memory(self, memory: Any) -> None:
         self._memo.move = memory["move"]
+        self._memo.nodes = memory["nodes"]
         self._rng.setstate(memory["rng"])
 
     def vlm_profile(self) -> VlmProfile | None:

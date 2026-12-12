@@ -180,6 +180,17 @@ def test_draw_taps_the_button_and_waits_for_more_cards(monkeypatch: pytest.Monke
     assert (tap.at.x, tap.at.y) == (1912, 990)
 
 
+def test_the_last_draw_of_a_round_is_confirmed_by_the_execution_card(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(executor_module, "read_hand", lambda _image: (Stack(Card.ROB, 1, 1, 1),))
+    io = _Io(["p0_147_r3_plan", "c3_card_exec_r3"])
+
+    result = _executor().execute(io, _state(Phase.PLANNING), DrawCards())
+
+    assert result.success, result.reason
+
+
 def test_face_down_play_is_not_supported() -> None:
     result = _executor().execute(
         _Io(["p0_147_r3_plan"]), _state(Phase.PLANNING), PlayCard(Card.MOVE, True)
@@ -207,6 +218,9 @@ def test_unknown_loot_marker_is_not_guessed() -> None:
     state = choosing(_state(Phase.EXECUTION), Stage.ROB, actor=0)
     markers = (_marker(None, 100),)
 
-    assert pick_marker(state, [Rob(LootKind.JEWEL)], Rob(LootKind.JEWEL), markers) is markers[0]
-    two = (Rob(LootKind.JEWEL), Rob(LootKind.STRONGBOX))
+    box = Rob(LootKind.STRONGBOX)
+    assert pick_marker(state, [box], box, markers) is markers[0]
+    two = (Rob(LootKind.STRONGBOX), Rob(LootKind.STRONGBOX))
     assert isinstance(pick_marker(state, two, two[0], (markers[0], _marker(None, 200))), str)
+    jewel = Rob(LootKind.JEWEL)  # 見本のある印は、読めない印で代用しない
+    assert isinstance(pick_marker(state, [jewel], jewel, markers), str)

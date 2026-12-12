@@ -92,3 +92,17 @@ def test_board_from_both_ends_and_the_middle() -> None:
         },
         marshal=4,
     )
+
+
+def test_a_zoomed_out_view_is_read_at_the_normal_scale() -> None:
+    # 保安官の移動を選ぶ画面は引いた視点になる(車両の間隔が 406 画素)
+    image = load("c4_zoomout_marshal")
+    train = find_train(image, CARS)
+    cars = read_frame_cars(image, CARS)
+
+    assert train is not None and train.zoom < 1
+    assert sorted(cars) == [2, 3, 4]
+    assert cars[2].bandits == (("belle", True), ("ghost", False))
+    assert cars[3].marshal and cars[3].floor == Floor(gems=0, purses=3, strongbox=False)
+    assert cars[4].bandits == (("doc", True),)
+    assert cars[4].floor == Floor(gems=0, purses=0, strongbox=True)

@@ -31,6 +31,11 @@ FIRST_STAGE = {
     Card.PUNCH: Stage.PUNCH_TARGET,
     Card.MARSHAL: Stage.MARSHAL,
 }
+STAGE_CARD = {
+    **{stage: card for card, stage in FIRST_STAGE.items()},
+    Stage.PUNCH_LOOT: Card.PUNCH,
+    Stage.PUNCH_DIRECTION: Card.PUNCH,
+}
 
 
 def options(state: ColtState, pending: Pending) -> list[ColtMove]:
@@ -79,10 +84,11 @@ def apply_choice(state: ColtState, move: ColtMove) -> ColtState:
             stage = Stage.PUNCH_LOOT if state.players[target].loot else Stage.PUNCH_DIRECTION
             return replace(state, pending=Pending(stage, actor, target))
         case DropLoot(kind=kind):
-            dropped = _drop(state, actor, _target(pending), kind)
-            return replace(dropped, pending=replace(pending, stage=Stage.PUNCH_DIRECTION))
+            return replace(state, pending=replace(pending, stage=Stage.PUNCH_DIRECTION, drop=kind))
         case Knock(car=car):
             target = _target(pending)
+            if pending.drop is not None:
+                done = _drop(done, actor, target, pending.drop)
             return marshal.relocate(done, target, Spot(car, state.players[target].spot.roof))
         case MoveMarshal(car=car):
             return marshal.move_marshal(done, car)

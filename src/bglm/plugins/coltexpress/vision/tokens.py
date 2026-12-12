@@ -6,7 +6,7 @@
 """
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import cv2
 import numpy as np
@@ -14,19 +14,21 @@ from numpy.typing import NDArray
 
 from bglm.plugins.coltexpress.logic.data import car_types
 from bglm.plugins.coltexpress.vision import layout
-from bglm.plugins.coltexpress.vision.templates import load_group, white_mask
+from bglm.plugins.coltexpress.vision.templates import kind_of, load_group, white_mask
 from bglm.plugins.coltexpress.vision.train_view import PITCH, CarView, find_train
 from bglm.toolkit.images import Box, crop, gray
 from bglm.toolkit.matching import best_match
 
 MARSHAL = "marshal"
 BANDIT_MIN = 0.64  # 実測: いる立ち絵は 0.66 以上、いない立ち絵は 0.61 以下(記録画面)
+ROOF_MIN = 0.75  # 屋根の姿勢は背景に左右される。実測: 正しい一致 0.79 以上、誤り 0.70 以下
 FLOOR_MIN = 0.75
 DIGIT_MIN = 0.8
 FLOOR_ZONE = (550, 700)  # 車内の立ち絵の頭の行
 ROOF_ZONE = (300, 480)
 LOOT_ZONE = (715, 810)
 LOOT_BOTTOM_VISIBLE = 855  # これより下は手札に隠れる
+ROOF_VIEW_DY = 100  # これより下へずれた画面は、屋根に寄った視点
 INSIDE = (-10, 460)  # 車両の基準からの横の範囲
 DIGIT_WHITE_MIN = 60  # 数字があるとみなす白の画素数
 
@@ -43,6 +45,8 @@ class CarContents:
     floor: Floor | None  # None は読めない
     bandits: tuple[tuple[str, bool], ...]  # (キャラクター, 屋根の上か)
     marshal: bool
+    inside_seen: bool = True  # 屋根に寄った画面では車内が隠れ、車内の読み取りは当てにならない
+    covered: bool = False  # 選択の印が重なる
 
 
 @dataclass(frozen=True)
@@ -92,7 +96,8 @@ def _read_floor(image: NDArray[np.uint8], car: CarView, dy: int) -> Floor | None
     icons = load_group("floor")
     counts: dict[str, int] = {}
     for kind, names in (("gem", ("gems", "gem")), ("purse", ("purses", "purse"))):
-        score, found = max((_find(image, box, icons[n]) for n in names), key=lambda r: r[0])
+        samples = [t for name, t in icons.items() if kind_of(name) in names]
+        score, found = max((_find(image, box, t) for t in samples), key=lambda r: r[0])
         if score < FLOOR_MIN:
             counts[kind] = 0
             continue
@@ -113,31 +118,47 @@ def read_car(image: NDArray[np.uint8], car: CarView, dy: int) -> CarContents:
     """`image` は基準の左端にそろえた画面。"""
     bandits: list[tuple[str, bool]] = []
     marshal = False
-    for name, template in load_group("bandits").items():
-        scores = [
-            (_find(image, _zone(car.anchor, rows, dy), template)[0], roof)
-            for rows, roof in ((FLOOR_ZONE, False), (ROOF_ZONE, True))
-        ]
-        score, roof = max(scores)
-        if score < BANDIT_MIN:
+    found: dict[str, tuple[float, bool]] = {}
+    for sample, template in load_group("bandits").items():  # `<名前>-roof` は屋根の上の姿勢
+        roof = sample.endswith("-roof")  # 姿勢が違うので、見本ごとに探す高さを分ける
+        score = _find(image, _zone(car.anchor, ROOF_ZONE if roof else FLOOR_ZONE, dy), template)[0]
+        name = kind_of(sample)
+        margin = score - (ROOF_MIN if roof else BANDIT_MIN)  # しきい値からの余裕が大きい方
+        if name not in found or margin > found[name][0]:
+            found[name] = (margin, roof)
+    for name, (margin, roof) in found.items():
+        if margin < 0:
             continue
         if name == MARSHAL:
             marshal = True
         else:
             bandits.append((name, roof))
-    return CarContents(_read_floor(image, car, dy), tuple(sorted(bandits)), marshal)
+    inside = dy <= ROOF_VIEW_DY
+    return CarContents(_read_floor(image, car, dy), tuple(sorted(bandits)), marshal, inside)
 
 
-def _row(image: NDArray[np.uint8], total: int) -> list[tuple[int, int | None, CarContents]]:
-    """全体が映る車両の (左からの位置, 番号, 中身)。位置は車両の間隔を 1 とする。"""
+def read_row(
+    image: NDArray[np.uint8], total: int, marks: Sequence[int] = ()
+) -> list[tuple[int, int | None, CarContents]]:
+    """全体が映る車両の (左からの位置, 番号, 中身)。位置は車両の間隔を 1 とする。
+
+    `marks` は選択の印の中心の x(画面の座標)。重なる車両に印を付ける。
+    """
     train = find_train(image, total)
     if train is None or not train.cars:
         return []
-    offset = layout.content_offset(image) or 0
-    level = np.roll(image, -offset, axis=1) if offset else image
     first = train.cars[0].anchor
+    offset = layout.content_offset(image) or 0
+    points = [train.level_x(x - offset) for x in marks]
     return [
-        (round((car.anchor - first) / PITCH), car.index, read_car(level, car, train.dy))
+        (
+            round((car.anchor - first) / PITCH),
+            car.index,
+            replace(
+                read_car(train.view, car, train.dy),
+                covered=any(car.anchor + INSIDE[0] <= x <= car.anchor + INSIDE[1] for x in points),
+            ),
+        )
         for car in train.cars
         if car.whole
     ]
@@ -145,31 +166,54 @@ def _row(image: NDArray[np.uint8], total: int) -> list[tuple[int, int | None, Ca
 
 def read_frame_cars(image: NDArray[np.uint8], total: int) -> dict[int, CarContents]:
     """1 枚の画面で、番号が決まり全体が映る車両。"""
-    return {index: contents for _, index, contents in _row(image, total) if index is not None}
+    return {index: contents for _, index, contents in read_row(image, total) if index is not None}
 
 
 def _align(
     row: list[tuple[int, int | None, CarContents]], known: dict[int, CarContents], total: int
 ) -> dict[int, CarContents]:
-    """端が映らない画面の車両の番号を、番号の分かる車両との中身の一致で決める。1 通りでなければ空。"""
+    """端が映らない画面の車両の番号を、番号の分かる車両との一致で決める。1 通りでなければ空。"""
     fits: list[dict[int, CarContents]] = []
     for base in range(total):
         placed = {base + position: contents for position, _, contents in row}
         shared = placed.keys() & known.keys()
-        if shared and max(placed) < total and all(placed[i] == known[i] for i in shared):
+        if shared and max(placed) < total and all(_agrees(placed[i], known[i]) for i in shared):
             fits.append(placed)
     return fits[0] if len(fits) == 1 else {}
+
+
+def _agrees(a: CarContents, b: CarContents) -> bool:
+    """同じ車両の読み取りとして矛盾しないか。
+
+    立ち絵は姿勢が動いて 1 枚では見落とすことがあるので、片方がもう片方を含めば認める。
+    """
+    if a.floor is None or b.floor is None or a.floor != b.floor:
+        return False
+    first, second = set(a.bandits), set(b.bandits)
+    return first <= second or second <= first
+
+
+def _learn(known: dict[int, CarContents], cars: dict[int, CarContents]) -> None:
+    """位置合わせの手掛かりに、読み取りを足し合わせる。"""
+    for index, contents in cars.items():
+        if old := known.get(index):
+            contents = replace(
+                contents,
+                floor=contents.floor or old.floor,
+                bandits=tuple(sorted({*old.bandits, *contents.bandits})),
+            )
+        known[index] = contents
 
 
 def read_board(
     frames: Sequence[NDArray[np.uint8]], total: int, characters: Sequence[str]
 ) -> Board | str:
     """両端などの複数の画面(同じ時点のもの)から盤面を作る。作れなければ理由の文字列。"""
-    rows = [_row(image, total) for image in frames]
+    rows = [read_row(image, total) for image in frames]
     numbered = [{index: c for _, index, c in row if index is not None} for row in rows]
     known: dict[int, CarContents] = {}
     for cars in numbered:
-        known.update(cars)
+        _learn(known, cars)
     pending = [row for row, cars in zip(rows, numbered, strict=True) if not cars]
     extra: list[dict[int, CarContents]] = []
     progress = True
@@ -177,7 +221,7 @@ def read_board(
         progress = False
         for row in list(pending):
             if aligned := _align(row, known, total):
-                known.update(aligned)
+                _learn(known, aligned)
                 extra.append(aligned)
                 pending.remove(row)
                 progress = True

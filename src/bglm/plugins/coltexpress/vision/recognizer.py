@@ -26,13 +26,12 @@ from bglm.plugins.coltexpress.logic.models import (
     Punch,
     Rob,
     Shoot,
-    Stage,
     Turn,
 )
 from bglm.plugins.coltexpress.vision.hand import Stack, read_hand
 from bglm.plugins.coltexpress.vision.hud import Hud, read_hud
 from bglm.plugins.coltexpress.vision.played_cards import ActiveCard, read_active_card
-from bglm.plugins.coltexpress.vision.prompts import Marker, MarkerKind, read_markers
+from bglm.plugins.coltexpress.vision.prompts import TARGET_HUES, Marker, MarkerKind, read_markers
 from bglm.plugins.coltexpress.vision.screens import ScreenKind, classify_screen
 from bglm.plugins.coltexpress.vision.turn_track import (
     Banner,
@@ -41,17 +40,7 @@ from bglm.plugins.coltexpress.vision.turn_track import (
     read_turn_track,
 )
 
-STAGE_CARD = {
-    Stage.MOVE: Card.MOVE,
-    Stage.FLOOR: Card.FLOOR,
-    Stage.FIRE: Card.FIRE,
-    Stage.ROB: Card.ROB,
-    Stage.PUNCH_TARGET: Card.PUNCH,
-    Stage.PUNCH_LOOT: Card.PUNCH,
-    Stage.PUNCH_DIRECTION: Card.PUNCH,
-    Stage.MARSHAL: Card.MARSHAL,
-}
-LOOT_MARKER = {LootKind.PURSE: MarkerKind.PURSE}  # 宝石と金庫の印は未観測
+LOOT_MARKER = {LootKind.PURSE: MarkerKind.PURSE, LootKind.JEWEL: MarkerKind.JEWEL}  # 金庫は未観測
 
 
 @dataclass(frozen=True)
@@ -73,13 +62,15 @@ def read_frame(image: NDArray[np.uint8]) -> FrameReading:
     kind, confidence = classify_screen(image)
     if kind is not ScreenKind.TABLE:
         return FrameReading(kind, confidence)
+    banner = read_banner(image)
+    executing = banner is not None and banner.phase is Phase.EXECUTION
     return FrameReading(
         kind,
         confidence,
-        banner=read_banner(image),
+        banner=banner,
         track=read_turn_track(image),
         hud=read_hud(image),
-        hand=read_hand(image),
+        hand=None if executing else read_hand(image),  # 実行中の手札は使わないので、読まない
         markers=read_markers(image),
         active=read_active_card(image),
     )
@@ -112,7 +103,7 @@ def _check_progress(state: ColtState, reading: FrameReading) -> list[str]:
     if track is not None and state.rounds[state.round_index] is not None:
         if track.card.id != state.round_card.id:
             problems.append(f"ラウンドカード: 画面 {track.card.id}、追跡 {state.round_card.id}")
-        elif track.current != state.turn_index:
+        elif state.phase is Phase.PLANNING and track.current != state.turn_index:
             problems.append(f"ターン: 画面 {track.current}、追跡 {state.turn_index}")
     return problems
 
@@ -145,7 +136,7 @@ def _check_hud(state: ColtState, hud: Hud | None) -> list[str]:
         seen_first = hud.panels[hud.start_slot].character
         if seen_first != state.players[state.first_player].character.value:
             problems.append(f"スタートプレイヤー: 画面 {seen_first}")
-    if state.phase in (Phase.PLANNING, Phase.EXECUTION) and state.rounds[state.round_index]:
+    if state.phase is Phase.PLANNING and state.rounds[state.round_index]:
         reverse = state.round_card.turns[min(state.turn_index, len(state.round_card.turns) - 1)]
         if hud.start_slot is not None and hud.reverse != (reverse is Turn.REVERSE):
             problems.append(f"回る向き: 画面 {'逆' if hud.reverse else '順'}")
@@ -205,7 +196,7 @@ def _check_choice(state: ColtState, reading: FrameReading) -> list[str]:
     problems: list[str] = []
     active = reading.active
     if active is not None:
-        if active.card is not STAGE_CARD[pending.stage]:
+        if active.card is not actions.STAGE_CARD[pending.stage]:
             problems.append(f"解決中のカード: 画面 {active.card.value}、追跡 {pending.stage.value}")
         owner = state.players[pending.actor].character.value
         if active.owner is not None and active.owner != owner:
@@ -233,9 +224,11 @@ def _check_marker_kinds(
             for move in legal
             if isinstance(move, (Shoot, Punch))
         }
-        wrong = sorted(
-            m.target for m in markers if m.target is not None and m.target not in expected
-        )
+        read = {m.target for m in markers if m.target is not None}
+        # 色で読める相手は、印の色に必ず出る。出ていなければ、読めない色の印は別の相手
+        if missing := sorted((expected & set(TARGET_HUES)) - read):
+            problems.append(f"印に出ていない相手: {missing}")
+        wrong = sorted(read - expected)
         if wrong:
             problems.append(f"選択の印の相手: 画面 {wrong}、合法な選択肢 {sorted(expected)}")
     elif legal and all(isinstance(move, (Rob, DropLoot)) for move in legal):

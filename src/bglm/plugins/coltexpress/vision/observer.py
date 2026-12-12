@@ -1,10 +1,14 @@
-"""共通基盤の `Recognizer` の実装。画面 1 枚の読み取り(`recognizer.py`)を、追跡中の状態と照合して返す。
+"""共通基盤の `Recognizer` の実装。画面 1 枚の読み取り(`recognizer.py`)を、追跡中の盤面と照合して返す。
 
-読めないもの・追跡できないものは、既定値で埋めず、止める(UNKNOWN)か待つ(WAITING)。
+追跡は、あり得る盤面の候補を持ち、画面と合わないものを捨てる(`logic/tracking.py`)。読めないもの・追跡できない
+ものは、既定値で埋めず、止める(UNKNOWN)か待つ(WAITING)。
 - 最初の盤面: `scan_board` を指定すると、ラウンド 1 の最初の自分の番で盤を横ドラッグして撮り、作る
   (認識が入力を送るのは、この視点の移動だけ)
-- 相手の計画の番: 中身の分からないカードが出たとして進める(`rules.pass_unseen`)
-- 現時点で止まる所: 実行フェイズの相手の選択(移動先など)をまたぐ追跡
+- 計画フェイズ: 相手は中身の分からないカードを 1 枚出したとする(引いていた場合は、実行フェイズで分かる)
+- 実行フェイズ: 相手の裏のカードと選択を候補に展開し、解決中のカード、上段の数、映っている車両で絞る
+- 手を決める画面は、間をあけて 2 回、同じに読めたときだけ使う。相手の行動を見るだけの画面は、1 回の読み取りで絞る
+  (撮影と読み取りに 2 秒以上かかり、撮り直すと相手の行動を取りこぼす。合わない画面は使わないので、
+  誤って絞った場合は、後の照合で止まる)
 """
 
 import time
@@ -17,23 +21,38 @@ from numpy.typing import NDArray
 
 from bglm.core.models import ExecutionResult, Frame, Recognition, UiKind, UiState
 from bglm.core.protocols import GameIo
-from bglm.plugins.coltexpress.logic.models import ColtMove, ColtState, Phase
+from bglm.plugins.coltexpress.logic import cards, tracking
+from bglm.plugins.coltexpress.logic.models import (
+    Acknowledge,
+    Bandit,
+    Card,
+    ColtMove,
+    ColtState,
+    Phase,
+)
 from bglm.plugins.coltexpress.logic.rules import ColtRules
+from bglm.plugins.coltexpress.logic.tracking import Node, Sight
 from bglm.plugins.coltexpress.vision import board_scan, layout, recognizer
 from bglm.plugins.coltexpress.vision.executor import ColtExecutor
 from bglm.plugins.coltexpress.vision.recognizer import FrameReading
 from bglm.plugins.coltexpress.vision.screens import ScreenKind
+from bglm.plugins.coltexpress.vision.sight import read_sight
 
 FORBIDDEN_SCREENS = {ScreenKind.MENU, ScreenKind.CLASSIC, ScreenKind.CREATE}
 STOPPING_SCREENS = {ScreenKind.SELECT, ScreenKind.PAUSE, ScreenKind.ERROR, ScreenKind.UNKNOWN}
 OVER_SCREENS = {ScreenKind.WINNER, ScreenKind.RESULT}
+CARD_SCREENS = {ScreenKind.CARD_PLANNING, ScreenKind.CARD_EXECUTION}
+STABLE_SEC = 0.7  # この間をあけて撮り直し、同じに読めたら使う
+UNKNOWN_TRIES = 5  # 種類の分からない画面(札が出てくる途中など)は、この回数まで撮り直す
+UNREADABLE_LIMIT = 10  # 自分の番で、配り直し後の表示を続けてこの回数読めなければ止める
 
 
 @dataclass
 class Memo:
-    """executor が直前に送った手。認識が、前の状態へ適用して追跡を進めるために使う。"""
+    """認識が呼び出しをまたいで持つもの。executor は直前に送った手を残す。"""
 
     move: ColtMove | None = None
+    nodes: tuple[Node, ...] = ()  # 追跡中の盤面の候補
 
 
 class RecordingExecutor:
@@ -61,6 +80,10 @@ def _result(
     return Recognition(UiState(kind, screen), state, confidence, low)
 
 
+def _stop(screen: str, *problems: str) -> Recognition[ColtState]:
+    return _result(UiKind.UNKNOWN, screen, confidence=0.0, low=problems)
+
+
 class ColtRecognizer:
     def __init__(
         self,
@@ -78,10 +101,17 @@ class ColtRecognizer:
         self._scan_board = scan_board
         self._me = me
         self._sleep = sleep
+        self._unreadable = 0
 
     def observe(self, io: GameIo, previous: ColtState | None) -> Recognition[ColtState]:
         image = io.capture().image
         reading = recognizer.read_frame(image)
+        for _ in range(UNKNOWN_TRIES - 1):
+            if reading.kind is not ScreenKind.UNKNOWN:
+                break
+            self._sleep(STABLE_SEC)
+            image = io.capture().image
+            reading = recognizer.read_frame(image)
         kind = reading.kind
         screen = kind.value
         if kind in FORBIDDEN_SCREENS:
@@ -89,12 +119,22 @@ class ColtRecognizer:
         if kind in STOPPING_SCREENS:
             return _result(UiKind.UNKNOWN, screen)
         if kind in OVER_SCREENS:
-            over = None if previous is None else replace(previous, phase=Phase.FINISHED)
+            nodes = self._memo.nodes
+            over = replace(nodes[0].state, phase=Phase.FINISHED) if nodes else previous
             return _result(UiKind.GAME_OVER, screen, over)
-        base = self._base(previous)
-        if base is None:
-            return self._first(io, image, reading)
-        return self._table(self._catch_up(base, reading), reading)
+        if not self._memo.nodes:
+            if previous is not None:
+                return _stop(screen, "追跡の候補が無い")
+            if self._initial is None:
+                return self._first(io, image, reading)
+            self._memo.nodes = (Node(self._initial),)
+        else:
+            self._apply_move()
+        if not self._memo.nodes:
+            return _stop(screen, "送った手に合う追跡の候補が無い")
+        if kind in CARD_SCREENS:
+            return self._card(reading)
+        return self._table(io, image, reading)
 
     def _first(
         self, io: GameIo, image: NDArray[np.uint8], reading: FrameReading
@@ -105,30 +145,200 @@ class ColtRecognizer:
         if self._scan_board and reading.kind is ScreenKind.TABLE and offset is not None:
             problem = board_scan.first_turn_problem(reading, self._me)
         if problem is None and offset is not None:
-            cars = len(reading.hud.panels) + 1 if reading.hud else 0
-            frames = board_scan.scan(io, offset, cars, self._sleep)
+            count = len(reading.hud.panels) + 1 if reading.hud else 0
+            frames = board_scan.scan(io, offset, count, self._sleep)
             state = board_scan.initial_state(frames, reading, self._me)
             if not isinstance(state, str):
+                self._memo.nodes = (Node(state),)
                 return _result(UiKind.PLAYABLE, screen, state, reading.confidence)
             problem = state
-        return _result(UiKind.UNKNOWN, screen, confidence=0.0, low=(str(problem),))
+        return _stop(screen, str(problem))
 
-    def _catch_up(self, base: ColtState, reading: FrameReading) -> ColtState:
-        """画面が自分の番なら、追跡の相手の計画の番を進める。自分が引いた後の手札は画面から入れる。"""
-        mine = base.players[base.me]
+    def _apply_move(self) -> None:
+        """直前に送った手を、その手を打てる候補に適用する。"""
+        move, self._memo.move = self._memo.move, None
+        if move is None or isinstance(move, Acknowledge):
+            return
+        found: dict[Node, None] = {}
+        for node in self._memo.nodes:
+            state = node.state
+            if _actor(state) != state.me or move not in self._rules.legal_moves(state):
+                continue
+            if state.phase is Phase.EXECUTION:
+                found[tracking.choose(self._rules, node, move)] = None
+            else:
+                found[Node(self._rules.apply(state, move), node.resolved)] = None
+        self._memo.nodes = tuple(found)
+
+    def _card(self, reading: FrameReading) -> Recognition[ColtState]:
+        """ラウンドカードの表示は、閉じるだけ。実行フェイズの開始なら、計画の残りを進める。"""
+        screen = reading.kind.value
+        if reading.kind is ScreenKind.CARD_EXECUTION:
+            self._end_planning()
+        if not self._memo.nodes:
+            return _stop(screen, "自分の計画の番が残っているのに、実行フェイズになった")
+        state = replace(self._memo.nodes[0].state, notice=True)
+        return _result(UiKind.PLAYABLE, screen, state, reading.confidence)
+
+    def _end_planning(self) -> None:
+        found: dict[Node, None] = {}
+        for node in self._memo.nodes:
+            state = node.state
+            while state.phase is Phase.PLANNING and _actor(state) != state.me:
+                state = self._rules.pass_unseen(state)
+            if state.phase is not Phase.PLANNING:
+                found[Node(state, node.resolved)] = None
+        self._memo.nodes = tuple(found)
+
+    def _table(
+        self, io: GameIo, image: NDArray[np.uint8], reading: FrameReading
+    ) -> Recognition[ColtState]:
+        screen = reading.kind.value
+        banner = reading.banner
+        if banner is None:
+            return _result(UiKind.WAITING, screen)
+        total = self._memo.nodes[0].state.cars
+        sight = read_sight(reading, image, total)
+        if banner.phase is Phase.EXECUTION and not reading.markers:
+            return self._watch(reading, sight)
+        self._sleep(STABLE_SEC)
+        again = io.capture().image
+        second = recognizer.read_frame(again)
+        if second.kind is not reading.kind or read_sight(second, again, total) != sight:
+            return _result(UiKind.WAITING, screen)
+        if banner.phase is Phase.EXECUTION:
+            return self._execution(reading, sight)
+        current = banner.round_number - 1
+        if any(
+            n.state.phase is not Phase.PLANNING or n.state.round_index != current
+            for n in self._memo.nodes
+        ):
+            return self._new_round(reading, sight, current)
+        return self._planning(reading, sight)
+
+    def _my_circle(self, reading: FrameReading) -> bool:
         panels = () if reading.hud is None else reading.hud.panels
-        if not any(p.active and p.character == mine.character.value for p in panels):
-            return base
-        for _ in range(len(base.players) * 2):
-            if base.phase is not Phase.PLANNING or _actor(base) in (None, base.me):
-                break
-            base = self._rules.pass_unseen(base)
-        mine = base.players[base.me]
-        if base.phase is Phase.PLANNING and mine.hand is None and reading.hand:
-            hand = tuple(s.card for s in reading.hand for _ in range(s.count))
-            if len(hand) == mine.hand_count:
-                base = base.with_player(base.me, replace(mine, hand=hand))
-        return base
+        return any(p.active and p.character == self._me for p in panels)
+
+    def _planning(self, reading: FrameReading, sight: Sight) -> Recognition[ColtState]:
+        screen = reading.kind.value
+        if not self._my_circle(reading):
+            return _result(UiKind.WAITING, screen)
+        found: dict[Node, None] = {}
+        for node in self._memo.nodes:
+            state = node.state
+            for _ in range(len(state.players) * 2):
+                if state.phase is not Phase.PLANNING or _actor(state) in (None, state.me):
+                    break
+                state = self._rules.pass_unseen(state)
+            if state.phase is Phase.PLANNING:
+                found[Node(self._fill_hand(state, reading), node.resolved)] = None
+        if not found:
+            return _stop(screen, "計画の自分の番が追跡に無い")
+        # 盤は計画の間は動かないので、車両の見え方で候補を減らせる。読み違いがあれば減らさない
+        seen = [
+            n
+            for n in found
+            if tracking.players_match(n.state, sight.players)
+            and tracking.cars_match(n.state, sight.cars)
+        ]
+        self._memo.nodes = tuple(seen or found)
+        state = self._memo.nodes[0].state
+        if problems := recognizer.check(state, reading):
+            return _stop(screen, *problems)
+        return _result(UiKind.PLAYABLE, screen, state, reading.confidence)
+
+    def _fill_hand(self, state: ColtState, reading: FrameReading) -> ColtState:
+        """3 枚引いた後の手札は、画面から入れる。"""
+        mine = state.players[state.me]
+        if mine.hand is not None or not reading.hand:
+            return state
+        hand = _with_bullets(reading, mine, mine.hand_count)
+        if hand is None:
+            return state
+        return state.with_player(state.me, replace(mine, hand=hand))
+
+    def _new_round(
+        self, reading: FrameReading, sight: Sight, current: int
+    ) -> Recognition[ColtState]:
+        screen = reading.kind.value
+        if not self._my_circle(reading):
+            return _result(UiKind.WAITING, screen)
+        if not reading.hand or reading.track is None:
+            # 演出中は読めないことがある。続くなら見本の無い表示なので、待ち続けない
+            self._unreadable += 1
+            if self._unreadable >= UNREADABLE_LIMIT:
+                return _stop(screen, "配り直し後の手札かターン表示を読めない")
+            return _result(UiKind.WAITING, screen)
+        self._unreadable = 0
+        reached = tracking.reach(self._rules, self._memo.nodes)
+        if reached is None:
+            return _stop(screen, "追跡の候補が多すぎる")
+        dealing = [
+            n
+            for n in reached
+            if n.state.phase is Phase.DEAL
+            and n.state.round_index == current
+            and tracking.players_match(n.state, sight.players)
+            and tracking.cars_match(n.state, sight.cars)
+        ]
+        if not dealing:
+            return _stop(screen, "前のラウンドの終わりが、画面と合わない")
+        mine = dealing[0].state.players[dealing[0].state.me]
+        hand = _with_bullets(reading, mine, cards.hand_size(mine))
+        if hand is None:
+            return _stop(screen, "配られた手札を読めない")
+        card = reading.track.card
+        self._memo.nodes = tuple(
+            dict.fromkeys(Node(self._rules.start_round(n.state, card, hand)) for n in dealing)
+        )
+        return self._planning(reading, sight)
+
+    def _watch(self, reading: FrameReading, sight: Sight) -> Recognition[ColtState]:
+        """実行フェイズの、選ぶ場面でない画面。見えたものに合う候補へ絞って待つ。"""
+        screen = reading.kind.value
+        self._end_planning()
+        if not self._memo.nodes:
+            return _stop(screen, "自分の計画の番が残っているのに、実行フェイズになった")
+        if narrowed := tracking.narrow(self._rules, list(self._memo.nodes), sight):
+            self._memo.nodes = tuple(narrowed)
+        return _result(UiKind.WAITING, screen)
+
+    def _execution(self, reading: FrameReading, sight: Sight) -> Recognition[ColtState]:
+        """自分が選ぶ場面。"""
+        screen = reading.kind.value
+        self._end_planning()
+        if not self._memo.nodes:
+            return _stop(screen, "自分の計画の番が残っているのに、実行フェイズになった")
+        awaiting = None
+        if reading.active is not None and reading.active.owner in (None, self._me):
+            awaiting = (self._memo.nodes[0].state.me, reading.active.card)
+        reached = tracking.reach(
+            self._rules,
+            self._memo.nodes,
+            awaiting=awaiting,
+            turn=sight.turn,
+            bullets=tracking.bullets_of(sight.players),
+        )
+        if reached is None:
+            return _stop(screen, "追跡の候補が多すぎる")
+        mine = [
+            n
+            for n in reached
+            if n.state.phase is Phase.EXECUTION
+            and n.state.pending is not None
+            and n.state.pending.actor == n.state.me
+        ]
+        fits = [
+            n for n in mine if not recognizer.check(n.state, reading) and tracking.matches(n, sight)
+        ]
+        if not fits:
+            problems = recognizer.check(mine[0].state, reading) if mine else []
+            return _stop(screen, *(problems or ["盤が合う追跡の候補が無い"]))
+        if len({tuple(self._rules.legal_moves(n.state)) for n in fits}) > 1:
+            return _stop(screen, "追跡の候補で、選べる手が違う")
+        self._memo.nodes = tuple(fits)
+        return _result(UiKind.PLAYABLE, screen, fits[0].state, reading.confidence)
 
     def debug_overlay(self, frame: Frame, result: Recognition[ColtState]) -> NDArray[np.uint8]:
         image = frame.image.copy()
@@ -137,37 +347,17 @@ class ColtRecognizer:
             cv2.putText(image, name[:60], (20, 80 + 36 * row), 0, 0.8, (0, 0, 255), 2)
         return image
 
-    def _base(self, previous: ColtState | None) -> ColtState | None:
-        """前の状態に、直前に送った手を適用したもの。前の状態が無ければ与えられた初期の盤面。"""
-        if previous is None:
-            return self._initial
-        move, self._memo.move = self._memo.move, None
-        return previous if move is None else self._rules.apply(previous, move)
 
-    def _table(self, base: ColtState, reading: FrameReading) -> Recognition[ColtState]:
-        screen = reading.kind.value
-        if reading.kind in (ScreenKind.CARD_PLANNING, ScreenKind.CARD_EXECUTION):
-            if base.notice:
-                return _result(UiKind.PLAYABLE, screen, base, reading.confidence)
-            return _result(UiKind.UNKNOWN, screen, confidence=0.0, low=("round_card",))
-        problems = recognizer.check(base, reading)
-        if problems:
-            return _result(UiKind.UNKNOWN, screen, confidence=0.0, low=tuple(problems))
-        actor = _actor(base)
-        if actor is None:
-            return _result(UiKind.UNKNOWN, screen, confidence=0.0, low=("deal_not_tracked",))
-        if actor != base.me:
-            return self._opponent(base, reading)
-        return _result(UiKind.PLAYABLE, screen, base, reading.confidence)
+def _with_bullets(reading: FrameReading, mine: Bandit, size: int) -> tuple[Card, ...] | None:
+    """読めた手札を `size` 枚にする。読めた枚数が合わなければ None。
 
-    def _opponent(self, base: ColtState, reading: FrameReading) -> Recognition[ColtState]:
-        """追跡では相手の番。画面でも相手の番なら待つ。自分の番に戻っていれば、追跡できないので止める。"""
-        screen = reading.kind.value
-        panels = () if reading.hud is None else reading.hud.panels
-        mine = base.players[base.me].character.value
-        if any(p.active and p.character == mine for p in panels):
-            return _result(UiKind.UNKNOWN, screen, confidence=0.0, low=("opponent_not_tracked",))
-        return _result(UiKind.WAITING, screen)
+    弾のカードは手札の読み取りに出ないので、足りない分は、受けた弾の枚数までを弾とする。
+    """
+    hand = tuple(s.card for s in reading.hand or () for _ in range(s.count))
+    missing = size - len(hand)
+    if not 0 <= missing <= mine.bullets_received:
+        return None
+    return hand + (Card.BULLET,) * missing
 
 
 def _actor(state: ColtState) -> int | None:

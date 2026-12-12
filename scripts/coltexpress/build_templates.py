@@ -38,13 +38,20 @@ SPECS: list[tuple[str, str, str, Box]] = [
     ("bandits", "doc", "p0_023", (727, 604, 757, 648)),
     ("bandits", "tuco", "p0_023", (1336, 596, 1366, 645)),
     ("bandits", "marshal", "c0_013_drag_front", (1240, 598, 1270, 650)),
+    # 屋根の上の姿勢(シャイアン、トゥーコは見本が無い)。c4_level_* は倍率をそろえた画像(`Train.view`)
+    ("bandits", "belle-roof", "c1_009_fire_choice", (742, 642, 766, 698)),
+    ("bandits", "django-roof", "c1_009_fire_choice", (1260, 616, 1292, 676)),
+    ("bandits", "ghost-roof", "c1_009_fire_choice", (1758, 646, 1786, 698)),
+    ("bandits", "doc-roof", "c4_level_marshal", (1976, 362, 2012, 420)),
     # 床の略奪品。purses は 2 個以上の束、purse は 1 個の袋
     ("floor", "gem", "c0_012_myturn", (622, 755, 672, 795)),
     ("floor", "gems", "c0_013_drag_front", (738, 734, 816, 768)),
     ("floor", "purses", "c0_012_myturn", (752, 740, 808, 766)),
     ("floor", "purse", "p0_119_middle", (1290, 745, 1345, 792)),
+    ("floor", "purses-two", "c1_007_marshal_choice", (464, 750, 500, 768)),
     ("floor", "strongbox", "c0_013_drag_front", (1222, 762, 1288, 796)),
-    # 床の数(白字に茶の縁)。2 と 5 以上は見本が無い
+    # 床の数(白字に茶の縁)。5 以上は見本が無い
+    ("floor_digits", "2", "c1_007_marshal_choice", (451, 768, 483, 806)),
     ("floor_digits", "3", "c0_012_myturn", (1303, 768, 1333, 806)),
     ("floor_digits", "4", "c0_012_myturn", (755, 768, 789, 806)),
     ("screens", "error", "p0_104_trophy", layout.ERROR_BOX),
@@ -91,6 +98,8 @@ EVENT_SPECS: list[tuple[str, str, Box]] = [
     ("rebellion", "p0_147_r3_plan", (762, 950, 920, 1064)),
     ("take_it_all", "p0_160_r4_plan", (692, 950, 850, 1064)),
     ("hostage", "p0_167_r5_t3", (692, 950, 880, 1064)),
+    ("swivel_arm", "c2_r2_swivel", (692, 950, 850, 1064)),
+    ("pickpocketing", "c3_r5_pickpocket", (692, 950, 850, 1064)),
 ]
 
 
@@ -103,6 +112,7 @@ MARKER_SPECS: list[tuple[str, str, tuple[int, int]]] = [
     ("punch", "p0_141_r2_exec1", (1226, 492)),
     ("shoot", "p0_128_exec1", (860, 540)),
     ("purse", "p0_142_punch_step2", (1368, 508)),
+    ("jewel", "c1_004_rob_choice", (1117, 553)),
     ("back", "p0_144_roof_move", (744, 603)),
     ("forward", "p0_144_roof_move", (1164, 603)),
 ]

@@ -130,8 +130,9 @@ def test_punch_chooses_target_then_loot_then_direction():
 
 def test_cheyenne_keeps_a_dropped_purse_but_not_a_jewel():
     s = choosing(punch_setup(C.CHEYENNE), Stage.PUNCH_LOOT, target=1)
-    assert RULES.apply(s, DropLoot(LootKind.PURSE)).players[0].loot == (PURSE,)
-    jewel = RULES.apply(s, DropLoot(LootKind.JEWEL))
+    purse = RULES.apply(RULES.apply(s, DropLoot(LootKind.PURSE)), Knock(2))
+    assert purse.players[0].loot == (PURSE,)
+    jewel = RULES.apply(RULES.apply(s, DropLoot(LootKind.JEWEL)), Knock(2))
     assert jewel.players[0].loot == ()
     assert jewel.loot_at(Spot(1)) == (JEWEL,)
 
@@ -167,3 +168,11 @@ def test_neutral_bullets_are_withheld_when_not_enough():
     assert [after.players[i].bullets_received for i in (1, 2)] == [0, 0]
     assert after.neutral_bullets == 0
     assert after.players[1].spot == Spot(3, roof=True)
+
+
+def test_a_dropped_loot_stays_with_the_victim_until_the_direction_is_chosen():
+    # 画面の所持品と床は、飛ばす向きを選ぶまで変わらない(実機 20261212)
+    s = choosing(punch_setup(C.DJANGO), Stage.PUNCH_LOOT, target=1)
+    s = RULES.apply(s, DropLoot(LootKind.JEWEL))
+    assert s.players[1].loot == (PURSE, JEWEL)
+    assert s.loot_at(Spot(1)) == ()

@@ -74,10 +74,11 @@ def _best_scale(region: NDArray[np.uint8], template: NDArray[np.uint8]) -> tuple
 
 
 def glyphs(
-    image: NDArray[np.uint8], window: Box, heights: tuple[int, int]
+    image: NDArray[np.uint8], window: Box, heights: tuple[int, int], *, cut_right: bool = True
 ) -> list[NDArray[np.uint8]]:
     """領域内の白い字(高さが範囲内の連結成分)のうち、一番左から隣り合って続くものを、
-    左から順に、見本と比べる大きさにそろえて返す。離れた白い部分は数に含めない。"""
+    左から順に、見本と比べる大きさにそろえて返す。離れた白い部分は数に含めない。
+    `cut_right=False` は、領域の右端で切れた白い部分を字とみなさない。"""
     x0, y0, x1, y1 = window
     part = crop(image, (max(0, x0), max(0, y0), x1, y1))
     shade = gray(part)
@@ -87,6 +88,8 @@ def glyphs(
         x, y, width, height = (int(v) for v in stats[index][:4])
         if not heights[0] <= height <= heights[1] or not DIGIT_WIDTH_MIN <= width <= height:
             continue
+        if not cut_right and x + width >= part.shape[1]:
+            continue  # 領域の外へ続く背景の白
         if not _has_outline(labels == index, shade):
             continue  # 背景の白(雲など)
         shape = np.where(labels[y : y + height, x : x + width] == index, 255, 0).astype(np.uint8)
@@ -170,7 +173,8 @@ def _loot(image: NDArray[np.uint8], center: int, kind: str) -> int | None:
         return 0
     dx, dy = DIGIT_OFFSET[kind]
     left, top = x0 + icon.x + dx, y0 + icon.y + dy
-    return _number(glyphs(image, (left, top, left + 40, top + 48), LOOT_DIGIT_HEIGHT))
+    window = (left, top, left + 40, top + 48)
+    return _number(glyphs(image, window, LOOT_DIGIT_HEIGHT, cut_right=False))
 
 
 def _money(image: NDArray[np.uint8], center: int) -> int | None:

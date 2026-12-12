@@ -108,6 +108,7 @@ class PlayedCard:
     owner: int
     card: Card | None  # None は裏向きで中身が分からない
     face_down: bool = False
+    turn: int = 0  # 出されたターン(実機の追跡で、画面のターン表示と比べる)
 
 
 @dataclass(frozen=True)
@@ -115,6 +116,7 @@ class Pending:
     stage: Stage
     actor: int
     target: int | None = None  # 殴打の相手
+    drop: LootKind | None = None  # 落とす略奪品。画面に出るのは、飛ばす向きを選んだあと
 
 
 @dataclass(frozen=True)

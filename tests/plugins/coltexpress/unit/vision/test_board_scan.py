@@ -101,3 +101,40 @@ def test_waiting_for_opponents_sends_nothing() -> None:
     result = recognizer().observe(io, None)
 
     assert result.state is None and io.actions == []
+
+
+def test_one_missed_bandit_does_not_discard_the_other_frames() -> None:
+    # 2 枚目の画面だけ、ベルの立ち絵が動いていてしきい値に届かない
+    io = ScriptedIo("c2_scan_1", "c2_scan_1", "c2_scan_2", "c2_scan_3", "c2_scan_4", "c2_scan_5")
+
+    result = recognizer().observe(io, None)
+
+    assert result.low_confidence == ()
+    state = result.state
+    assert state is not None
+    assert [(p.character, p.spot) for p in state.players] == [
+        (Character.CHEYENNE, Spot(0)),
+        (Character.BELLE, Spot(1)),
+        (Character.DOC, Spot(0)),
+        (Character.DJANGO, Spot(1)),
+    ]
+    counts = [
+        (
+            sum(1 for at, loot in state.floor if at.car == car and loot.kind is LootKind.JEWEL),
+            sum(1 for at, loot in state.floor if at.car == car and loot.kind is LootKind.PURSE),
+        )
+        for car in range(5)
+    ]
+    assert counts == [(3, 0), (1, 3), (0, 1), (1, 1), (0, 0)]
+    assert state.marshal == 4
+
+
+def test_unknown_screen_is_captured_again_before_stopping() -> None:
+    # 札が出てくる途中などは分からない画面になる。入力は送らずに撮り直す
+    io = ScriptedIo("c0_009_planning")
+    io._images.insert(0, np.zeros((1080, 2432, 3), np.uint8))
+
+    result = recognizer().observe(io, None)
+
+    assert result.ui.screen == "card_planning"
+    assert io.actions == []

@@ -31,11 +31,15 @@ def unseen(state: ColtState, index: int) -> list[Card]:
     return sorted(cards.elements(), key=lambda c: c.value)
 
 
+def hand_size(bandit: Bandit) -> int:
+    return DOC_HAND_SIZE if bandit.character is Character.DOC else HAND_SIZE
+
+
 def deal(bandit: Bandit, rng: random.Random) -> Bandit:
     """ラウンドの開始: 全カードを切り直して 6 枚(ドクは 7 枚)引く(p.3、p.5)。"""
     deck = sorted(owned(bandit).elements(), key=lambda c: c.value)
     rng.shuffle(deck)
-    size = DOC_HAND_SIZE if bandit.character is Character.DOC else HAND_SIZE
+    size = hand_size(bandit)
     hand, rest = deck[:size], deck[size:]
     return replace(bandit, hand=tuple(hand), hand_count=len(hand), deck=tuple(rest))
 

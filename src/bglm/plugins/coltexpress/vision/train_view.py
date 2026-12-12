@@ -1,11 +1,14 @@
-"""通常の倍率の盤から、車両の位置と番号を読む。実測は `RESULT.md` §3.6 の画面(2026-12-10)。
+"""盤から車両の位置と番号を読む。実測は `RESULT.md` §3.6、§3.9 の画面(2026-12-10)。
+
+実行フェイズでカメラが寄った画面(1.476 倍)と引いた画面(0.746 倍。保安官の移動の選択など)は、
+通常の倍率へそろえた画像(`Train.view`)にして読む。
 
 車両は屋根の帯の色(客車は灰青、機関車は黒)で見つける。屋根の平らな部分は幅 294 画素、車両の間隔は
 544 画素で一定。カメラは屋根の盗賊に寄ると上下にずれるので、帯の行を探して縦のずれ `dy` を出す。
-座標は基準の左端(351)のもの。倍率が違う画面と、暗い画面(トンネル)は読めない(None)。
+座標は基準の左端(351)で通常の倍率のもの。ほかの倍率の画面と、暗い画面(トンネル)は読めない(None)。
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 
 import cv2
 import numpy as np
@@ -27,6 +30,11 @@ PRESENT_MIN = 0.4
 SAND_ROWS = (40, 75)  # 車両が無ければ、帯の下のこの範囲は砂漠
 SAND_MIN = 0.8
 CONTENT = (layout.BASE_LEFT, layout.BASE_LEFT + 1803)
+ZOOM = 1.476  # 寄った画面の倍率(車両の間隔 803 / 544)
+ZOOM_ROW = 544  # 倍率が違っても、屋根の帯がほぼ同じ高さに映る行(縮める中心)
+ZOOM_ONLY_FLAT = 643  # 寄った画面にだけある帯の幅(通常の画面の帯は 294 と 436)
+ZOOM_OUT = 0.746  # 引いた画面の倍率(車両の間隔 406 / 544)
+ZOOM_OUT_ONLY_FLAT = 324  # 引いた画面にだけある帯の幅(436 の帯が縮んだもの)
 
 
 @dataclass(frozen=True)
@@ -41,6 +49,12 @@ class CarView:
 class Train:
     dy: int
     cars: tuple[CarView, ...]  # 左から順
+    view: NDArray[np.uint8] = field(compare=False, repr=False)  # `cars` の座標で読む画像
+    zoom: float = 1.0  # 元の画面の倍率(`view` は 1 倍にそろえてある)
+
+    def level_x(self, x: int) -> int:
+        """元の画面(左端をそろえた座標)の x を、`view` の x にする。"""
+        return round(CONTENT[0] + (x - CONTENT[0]) / self.zoom)
 
 
 def roof_masks(image: NDArray[np.uint8]) -> tuple[NDArray[np.bool_], NDArray[np.bool_]]:
@@ -56,11 +70,23 @@ def _runs(line: NDArray[np.bool_]) -> list[tuple[int, int]]:
     return [(int(a), int(b)) for a, b in zip(edges[::2], edges[1::2], strict=True)]
 
 
-def _anchor(grey: NDArray[np.bool_]) -> tuple[int, int] | None:
+def _zoom(grey: NDArray[np.bool_]) -> float:
+    for y in SEARCH_ROWS:
+        for a, b in _runs(grey[y]):
+            if abs(b - a - ZOOM_ONLY_FLAT) <= FLAT_TOLERANCE:
+                return ZOOM
+            if abs(b - a - ZOOM_OUT_ONLY_FLAT) <= FLAT_TOLERANCE:
+                return ZOOM_OUT
+    return 1.0
+
+
+def _anchor(grey: NDArray[np.bool_], zoom: float) -> tuple[int, int] | None:
     """(帯の行, 客車の基準の x)。幅の合う帯が最も多い行を選ぶ。"""
     rows: list[tuple[int, int, int]] = []  # (本数, 行, 左端)
+    # 引いた画面の細い帯は数画素の高さしか無い。左端が同じ太い帯で見つける
+    width = ZOOM_OUT_ONLY_FLAT if zoom == ZOOM_OUT else ROOF_FLAT * zoom
     for y in SEARCH_ROWS:
-        flat = [a for a, b in _runs(grey[y]) if abs(b - a - ROOF_FLAT) <= FLAT_TOLERANCE]
+        flat = [a for a, b in _runs(grey[y]) if abs(b - a - width) <= FLAT_TOLERANCE]
         if flat:
             rows.append((len(flat), y, flat[0]))
     if not rows:
@@ -70,17 +96,17 @@ def _anchor(grey: NDArray[np.bool_]) -> tuple[int, int] | None:
     return best[len(best) // 2]
 
 
-def _ratio(mask: NDArray[np.bool_], x: int, row: int) -> float | None:
+def _ratio(mask: NDArray[np.bool_], x: int, row: int, flat: int) -> float | None:
     """帯の範囲のうち画面に入る部分で、色の合う割合。入る部分が短ければ None。"""
-    left, right = max(x, CONTENT[0]), min(x + ROOF_FLAT, CONTENT[1])
-    if right - left < ROOF_FLAT // 3:
+    left, right = max(x, CONTENT[0]), min(x + flat, CONTENT[1])
+    if right - left < flat // 3:
         return None
     return float(mask[row + BAND[0] : row + BAND[1], left:right].mean(axis=1).max())
 
 
-def _is_sand(image: NDArray[np.uint8], x: int, row: int) -> bool:
-    left, right = max(x, CONTENT[0]), min(x + ROOF_FLAT, CONTENT[1])
-    patch = image[row + SAND_ROWS[0] : row + SAND_ROWS[1], left:right]
+def _is_sand(image: NDArray[np.uint8], x: int, row: int, zoom: float) -> bool:
+    left, right = max(x, CONTENT[0]), min(x + round(ROOF_FLAT * zoom), CONTENT[1])
+    patch = image[row + round(SAND_ROWS[0] * zoom) : row + round(SAND_ROWS[1] * zoom), left:right]
     hsv = cv2.cvtColor(patch, cv2.COLOR_BGR2HSV)
     sand = (hsv[..., 0] >= 12) & (hsv[..., 0] <= 28) & (hsv[..., 1] > 60) & (hsv[..., 2] > 180)
     return float(sand.mean()) >= SAND_MIN
@@ -97,27 +123,54 @@ def find_train(image: NDArray[np.uint8], total: int) -> Train | None:
     # 基準の左端の座標へそろえる
     image = np.roll(image, -offset, axis=1) if offset else image
     grey, black = roof_masks(image)
-    found = _anchor(grey)
+    zoom = _zoom(grey)
+    found = _anchor(grey, zoom)
     if found is None:
         return None
     row, x = found
-    first = x - PITCH * ((x - CONTENT[0]) // PITCH + 1)
-    slots: list[tuple[int, str]] = []  # (基準の x, "car" / "loco" / "empty" / "unknown")
-    for anchor in range(first, CONTENT[1], PITCH):
-        body = _ratio(grey, anchor, row)
+    pitch, flat = round(PITCH * zoom), round(ROOF_FLAT * zoom)
+    first = x - pitch * ((x - CONTENT[0]) // pitch + 1)
+    slots: list[tuple[int, str]] = []  # (画面の x, "car" / "loco" / "empty" / "unknown")
+    for anchor in range(first, CONTENT[1], pitch):
+        body = _ratio(grey, anchor, row, flat)
         if body is None:
             continue
         if body >= PRESENT_MIN:
             kind = "car"
-        elif (_ratio(black, anchor + LOCO_FLAT_END - ROOF_FLAT, row) or 0.0) >= PRESENT_MIN:
+        elif (_ratio(black, anchor + round(LOCO_FLAT_END * zoom) - flat, row, flat) or 0.0) >= (
+            PRESENT_MIN
+        ):
             kind = "loco"
         else:
-            kind = "empty" if _is_sand(image, anchor, row) else "unknown"
+            kind = "empty" if _is_sand(image, anchor, row, zoom) else "unknown"
         slots.append((anchor, kind))
-    return Train(row - ROOF_ROW, _numbered(slots, total))
+    cars = _numbered(slots, total, round(CAR_WIDTH * zoom))
+    if zoom == 1.0:
+        return Train(row - ROOF_ROW, cars, image)
+    level_row = round(ZOOM_ROW + (row - ZOOM_ROW) / zoom)
+    cars = tuple(
+        replace(car, anchor=round(CONTENT[0] + (car.anchor - CONTENT[0]) / zoom)) for car in cars
+    )
+    return Train(level_row - ROOF_ROW, cars, _levelled(image, zoom), zoom)
 
 
-def _numbered(slots: list[tuple[int, str]], total: int) -> tuple[CarView, ...]:
+def _levelled(image: NDArray[np.uint8], zoom: float) -> NDArray[np.uint8]:
+    """描画領域を通常の倍率へ直し、左端と屋根の行をそろえた画像。はみ出す所は黒。
+
+    引いた画面を広げると描画領域が横に伸びるので、画像の幅も広げる(車両を落とさない)。
+    """
+    part = image[:, CONTENT[0] : CONTENT[1]]
+    scaled = cv2.resize(part, None, fx=1 / zoom, fy=1 / zoom, interpolation=cv2.INTER_AREA)
+    height, width = scaled.shape[:2]
+    rows = image.shape[0]
+    canvas = np.zeros((rows, max(image.shape[1], CONTENT[0] + width), 3), np.uint8)
+    top = round(ZOOM_ROW * (1 - 1 / zoom))  # 引いた画面では負(上がはみ出す)
+    start, end = max(top, 0), min(top + height, rows)
+    canvas[start:end, CONTENT[0] : CONTENT[0] + width] = scaled[start - top : end - top]
+    return canvas
+
+
+def _numbered(slots: list[tuple[int, str]], total: int, car_width: int) -> tuple[CarView, ...]:
     """機関車が見えれば右から、左隣が砂漠なら最後尾から番号を振る。"""
     present = [(i, a, k) for i, (a, k) in enumerate(slots) if k in ("car", "loco")]
     if not present:
@@ -134,6 +187,6 @@ def _numbered(slots: list[tuple[int, str]], total: int) -> tuple[CarView, ...]:
     cars = []
     for i, anchor, kind in present:
         index = None if base is None or not 0 <= i - base < total else i - base
-        whole = anchor >= CONTENT[0] and anchor + CAR_WIDTH <= CONTENT[1]
+        whole = anchor >= CONTENT[0] and anchor + car_width <= CONTENT[1]
         cars.append(CarView(anchor, kind == "loco", index, whole))
     return tuple(cars)

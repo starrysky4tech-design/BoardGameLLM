@@ -33,6 +33,7 @@ from bglm.plugins.coltexpress.logic.models import (
     Punch,
     Rob,
     Shoot,
+    Turn,
 )
 from bglm.plugins.coltexpress.vision import layout
 from bglm.plugins.coltexpress.vision.hand import Stack, read_hand
@@ -94,10 +95,11 @@ class ColtExecutor:
         return ExecutionResult(True, actions=(sent,)) if ok else _fail("表示が閉じない")
 
     def _play_card(self, io: GameIo, state: ColtState, move: PlayCard) -> ExecutionResult:
-        if move.face_down:
-            return _fail("裏向きで出す操作は未確認")
         if state.phase is not Phase.PLANNING:
             return _fail("計画フェイズではない")
+        # トンネルのターンは、アプリが裏向きにする。ゴーストの能力で伏せる操作は未確認
+        if move.face_down and state.round_card.turns[state.turn_index] is not Turn.TUNNEL:
+            return _fail("裏向きで出す操作は未確認")
         image = io.capture().image
         problem = self._table_problem(image)
         if problem:
@@ -118,6 +120,8 @@ class ColtExecutor:
         before = stack.count
 
         def played(img: Image) -> bool:
+            if _execution_started(img):
+                return True
             after = read_hand(img)
             if after is None:
                 return False
@@ -145,6 +149,8 @@ class ColtExecutor:
         total = sum(s.count for s in before)
 
         def drew(img: Image) -> bool:
+            if _execution_started(img):
+                return True
             after = read_hand(img)
             return after is not None and sum(s.count for s in after) > total
 
@@ -230,6 +236,11 @@ class ColtExecutor:
         )
 
 
+def _execution_started(image: Image) -> bool:
+    """ラウンドの最後の手番で打つと、すぐ実行フェイズの札が出て手札が隠れる。手番が進んだ確認になる。"""
+    return classify_screen(image)[0] is ScreenKind.CARD_EXECUTION
+
+
 def _stack_of(hand: Sequence[Stack], card: Card) -> Stack | None:
     return next((s for s in hand if s.card is card), None)
 
@@ -285,14 +296,15 @@ def _unreadable(state: ColtState, target: int) -> bool:
 def _pick_loot(
     legal: Sequence[ColtMove], kind: LootKind, markers: Sequence[Marker]
 ) -> Marker | str:
-    if kind is LootKind.PURSE:
-        purses = [m for m in markers if m.kind is MarkerKind.PURSE]
-        return purses[0] if len(purses) == 1 else "財布の印が 1 つに決まらない"
-    others = [m for m in legal if isinstance(m, (Rob, DropLoot)) and m.kind is not LootKind.PURSE]
+    seen = {LootKind.PURSE: MarkerKind.PURSE, LootKind.JEWEL: MarkerKind.JEWEL}.get(kind)
+    if seen is not None:
+        found = [m for m in markers if m.kind is seen]
+        return found[0] if len(found) == 1 else f"{kind.value} の印が 1 つに決まらない"
     unknown = [m for m in markers if m.kind is None]
-    if len(others) == 1 and len(unknown) == 1:
+    boxes = [m for m in legal if isinstance(m, (Rob, DropLoot)) and m.kind is kind]
+    if len(boxes) == 1 and len(unknown) == 1:
         return unknown[0]
-    return "財布以外の略奪品の印が 1 つに決まらない(宝石・金庫の印は未観測)"
+    return "金庫の印が 1 つに決まらない(金庫の印は未観測)"
 
 
 def _pick_by_order(legal: Sequence[ColtMove], car: int, markers: Sequence[Marker]) -> Marker | str:

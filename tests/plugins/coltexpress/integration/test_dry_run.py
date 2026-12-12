@@ -1,8 +1,8 @@
 """記録した実画面を Colt Express のプラグインと実行ループに通す(入力はどこにも送らない)。
 
 初期の盤面を与えないと、盤は追跡できない(`vision/observer.py`)。そのため、どの画面でも
-入力を送らずに止まるのが正しい。初期の盤面を手で与えると、操作を 1 つ出して、次の画面で
-追跡できなくなって止まる。画面が無ければ飛ばす。
+入力を送らずに止まるのが正しい。初期の盤面を手で与えると、操作を 1 つ出して、次の画面は
+追跡と合わないので待ち、待ちの上限で止まる。画面が無ければ飛ばす。
 """
 
 import json
@@ -19,7 +19,7 @@ from bglm.infrastructure.run_logger import FsRunReader, load_steps
 from bglm.plugins.coltexpress import ColtPlugin
 from bglm.plugins.coltexpress.logic.models import ColtState
 from bglm.plugins.coltexpress.vision.executor import ColtExecutor
-from bglm.plugins.coltexpress.vision.observer import RecordingExecutor
+from bglm.plugins.coltexpress.vision.observer import ColtRecognizer, RecordingExecutor
 
 RAW = Path("datasets/raw/coltexpress/feasibility")
 LABELS = Path("datasets/eval/coltexpress")
@@ -35,7 +35,10 @@ SHOOT_MARKERS = {2: Tap(Point(822, 536)), 0: Tap(Point(1018, 536))}
 
 
 class NoWaitPlugin(ColtPlugin):
-    """操作の後の待ちを省く。"""
+    """操作の後と、撮り直しの前の待ちを省く。"""
+
+    def recognizer(self) -> ColtRecognizer:
+        return ColtRecognizer(self.rules(), self._memo, self._initial, sleep=lambda _: None)
 
     def executor(self) -> RecordingExecutor:
         return RecordingExecutor(ColtExecutor(sleep=lambda _: None), self._memo)
@@ -67,21 +70,20 @@ def test_no_input_is_sent_without_a_tracked_board(file: str, kind: str, tmp_path
     assert summary.stop_reason is STOPS.get(kind, StopReason.UNKNOWN_SCREEN)
 
 
-def test_shot_taps_one_marker_then_stops_when_the_next_turn_cannot_be_tracked(
+def test_shot_taps_one_marker_then_waits_when_the_screen_does_not_fit_the_track(
     tmp_path: Path,
 ) -> None:
     summary, actions = scripted_run(
         NoWaitPlugin(execution()), screens("p0_128_exec1", "p0_129_after_shot"), tmp_path
     )
 
-    first, last = load_steps(tmp_path / RUN_ID)
+    first = load_steps(tmp_path / RUN_ID)[0]
     assert actions == [SHOOT_MARKERS[first.chosen_move["target"]]]
-    assert summary.steps == 1 and summary.stop_reason is StopReason.UNKNOWN_SCREEN
-    assert last.recognition["low_confidence"] == ["deal_not_tracked"]
+    assert summary.steps == 1 and summary.stop_reason is StopReason.NO_SCREEN_CHANGE
 
 
-def test_round_card_is_dismissed_then_the_mismatch_with_the_screen_stops(tmp_path: Path) -> None:
-    # ラウンドカードの表示の時点(誰もまだ選んでいない)。次の画面は 1 人分進んでいるので、合わない
+def test_round_card_is_dismissed_then_another_players_turn_is_waited_for(tmp_path: Path) -> None:
+    # ラウンドカードの表示の時点(誰もまだ選んでいない)。次の画面は相手の番なので、待つ
     initial = replace(planning(), notice=True, seat=0)
 
     summary, actions = scripted_run(
@@ -89,9 +91,7 @@ def test_round_card_is_dismissed_then_the_mismatch_with_the_screen_stops(tmp_pat
     )
 
     assert actions == [Tap(Point(600, 640))]
-    assert summary.steps == 1 and summary.stop_reason is StopReason.UNKNOWN_SCREEN
-    problems = load_steps(tmp_path / RUN_ID)[-1].recognition["low_confidence"]
-    assert any("手番の丸" in p for p in problems), problems
+    assert summary.steps == 1 and summary.stop_reason is StopReason.NO_SCREEN_CHANGE
 
 
 def test_tap_that_leaves_the_marker_is_not_repeated(tmp_path: Path) -> None:

@@ -19,7 +19,8 @@ from bglm.toolkit.matching import match_score
 
 # 枠の橙(HSV)。砂地や岩は彩度が低い
 FRAME_HUE = (8, 26)
-FRAME_SATURATION_MIN = 200
+# 傾いた枠は上の辺が淡く、200 では辺が切れる。200 で見つからない枠だけを、下げた値で足す
+FRAME_SATURATION_MINS = (200, 180)
 FRAME_VALUE_MIN = 90
 
 HEIGHT_RANGE = (55, 220)
@@ -51,7 +52,8 @@ class MarkerKind(Enum):
     DOWN = "down"
     PUNCH = "punch"
     SHOOT = "shoot"
-    PURSE = "purse"  # 宝石と金庫の印は未観測
+    PURSE = "purse"
+    JEWEL = "jewel"  # 金庫の印は未観測
     BACK = "back"  # 屋根の移動(後ろ向き)
     FORWARD = "forward"
 
@@ -68,12 +70,27 @@ class Marker:
 def frame_boxes(image: NDArray[np.uint8], offset: int) -> list[Box]:
     """橙の枠の外形(画面の座標の正方形)。左から順。"""
     left, top, right, bottom = layout.shifted(layout.MARKER_BOX, offset)
-    hsv = cv2.cvtColor(image[top:bottom, left:right], cv2.COLOR_BGR2HSV)
+    hsv = np.asarray(cv2.cvtColor(image[top:bottom, left:right], cv2.COLOR_BGR2HSV), np.uint8)
+    boxes: list[Box] = []
+    for saturation_min in FRAME_SATURATION_MINS:
+        for x0, y0, x1, y1 in _rings(hsv, saturation_min):
+            box = (left + x0, top + y0, left + x1, top + y1)
+            if not any(_overlap(box, other) for other in boxes):
+                boxes.append(box)
+    return sorted(boxes)
+
+
+def _overlap(a: Box, b: Box) -> bool:
+    return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
+
+
+def _rings(hsv: NDArray[np.uint8], saturation_min: int) -> list[Box]:
+    """枠の形をした橙の成分の外形(切り出した範囲の座標)。"""
     hue, saturation, value = hsv[..., 0], hsv[..., 1], hsv[..., 2]
     mask = (
         (hue >= FRAME_HUE[0])
         & (hue <= FRAME_HUE[1])
-        & (saturation >= FRAME_SATURATION_MIN)
+        & (saturation >= saturation_min)
         & (value >= FRAME_VALUE_MIN)
     ).astype(np.uint8)
     closed = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
@@ -92,8 +109,8 @@ def frame_boxes(image: NDArray[np.uint8], offset: int) -> list[Box]:
         if not full:
             side = round(height / PARTIAL_HEIGHT_RATIO)
             x, y, width, height = x + width - side, y + height - side, side, side
-        boxes.append((left + x, top + y, left + x + width, top + y + height))
-    return sorted(boxes)
+        boxes.append((x, y, x + width, y + height))
+    return boxes
 
 
 def _is_ring(shape: NDArray[np.bool_]) -> bool:

@@ -36,7 +36,7 @@ def _base(phase: Phase) -> ColtState:
         players=players,
         me=3,
         marshal=4,
-        floor=(),
+        floor=((Spot(1), PURSE),) * 4 + ((Spot(2), PURSE),) * 3,  # p0_128 に映る床
         rounds=(ANGRY, None, None, None, None),
         phase=phase,
     )
