@@ -75,6 +75,8 @@ BUTTONS: dict[str, Point] = {
     # ラウンドカードの表示は、札の外の盤をタップして閉じる(中央では閉じない)
     "dismiss_card": (600, 640),
     "result_menu": (950, 875),
+    # 終局の「勝利!!」の帯。タップで閉じる(RESULT.md §3.5。左端 279 の回の (1216, 540) に 72 を足した)
+    "dismiss_winner": (1288, 540),
 }
 SELECT_X = {"doc": 502, "cheyenne": 802, "tuco": 1102, "belle": 1402, "django": 1696, "ghost": 1996}
 SELECT_Y = 660

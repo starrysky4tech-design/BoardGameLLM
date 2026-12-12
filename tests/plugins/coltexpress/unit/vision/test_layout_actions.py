@@ -13,6 +13,7 @@ BUTTON_SCREEN = {
     "draw_cards": "table",
     "dismiss_card": "card_planning",
     "result_menu": "result",
+    "dismiss_winner": "winner",
 }
 
 
