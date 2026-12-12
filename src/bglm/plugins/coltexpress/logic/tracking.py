@@ -188,7 +188,8 @@ def _car_matches(state: ColtState, index: int, car: CarSight, moving: bool = Fal
     partial = car.covered or moving
     here = {(b.character.value, b.spot.roof) for b in state.players if b.spot.car == index}
     on_roof = {name for name, roof in here if roof and name not in car.roof_unseen}
-    if not _same(car.roof, on_roof, partial or bool(car.roof)):
+    # 屋根に寄った視点(車内が読めない)は、屋根の立ち絵の姿勢が見本と違って見落とすことがある
+    if not _same(car.roof, on_roof, partial or bool(car.roof) or car.inside is None):
         return False
     inside = {name for name, roof in here if not roof}
     crowded = partial or bool(car.inside) or bool(car.marshal)  # 車内に隠れる場所がある
