@@ -18,6 +18,7 @@ BoardGameLLM/
 │   └── plugins/            # ゲームごとのプラグイン
 │       ├── kahuna/
 │       ├── hive/
+│       ├── coltexpress/
 │       └── ssb2/
 ├── tests/                  # テスト
 │   ├── common/             # 共通基盤のテスト(ゲームを問わない)
@@ -165,7 +166,7 @@ scripts/
 │   ├── observe.py          # 入力を送らず画面を保存する(--game で指定)
 │   ├── record_session.py   # 人が遊んでいる間の画面の記録(素材集め)
 │   └── step_once.py        # 実機で1手だけ、認識 → 思考 → 操作(--game で指定。GamePlugin の形のゲーム)
-└── <game>/                 # そのゲーム専用(kahuna: 認識素材の収集・テンプレート作成など)
+└── <game>/                 # そのゲーム専用(kahuna: 認識素材の収集・テンプレート作成など。coltexpress: テンプレート作成、評価セットでの認識の採点、自己対戦による方針の比較、画面の撮影)
     └── step_hooks.py       # step_once へのゲーム固有の差し込み(任意。kahuna: 引く操作が残っている印、hive: 初期状態から読む)
 ```
 
@@ -288,6 +289,22 @@ scripts/
 | `kna/vision/reading.py`、`recognizer.py`、`describe.py` | 盤1枚の読み取りと前の局面との照合(King 側のみ)、評価用の要素分解 |
 | `kna/vision/executor.py`、`buttons.py`、`memo.py` | King 側の手をタップに変える(選択 → ボタン → チェック → 盤の照合 → 選択の解除)。ボタンと選択の枠の読み取り。AP を使い切った行動の後の局面の引き継ぎ |
 | `kna/data/citizens.json`、`templates/` | 市民の参照の分布と画面のテンプレート。`scripts/kna/build_templates.py` が記録画面から作る |
+| `coltexpress/__init__.py` | Colt Express の `GamePlugin`(`create_plugin`)。組み立てと公開だけ |
+| `coltexpress/logic/models.py` | `ColtState`、`Bandit`、`Loot`、`RoundCard`、`Pending`、手(`PlayCard`、`MoveTo`、`Shoot`、`Rob`、`Punch` など) |
+| `coltexpress/logic/rules.py`、`actions.py`、`events.py` | `Rules`(合法手、手の適用、フェイズの進行、予測との差)、6 種の行動と能力の解決、ラウンド最後のイベント 8 種 |
+| `coltexpress/logic/train.py`、`marshal.py`、`cards.py` | 列車の上の位置関係(隣接・射撃と殴打の届く相手)、保安官と中立の弾、各自の山札・手札・弾 |
+| `coltexpress/logic/setup.py`、`scoring.py`、`data.py` | 1 局の準備、得点と順位、静的データの読み込み |
+| `coltexpress/logic/strategy.py`、`belief.py`、`evaluation.py`、`opponents.py` | 手の選択(隠れた情報の標本化 → 今のラウンドの終わりまで模擬 → 平均の評価)、標本化、ラウンド終わりの評価、模擬用の規則ベースの相手 |
+| `coltexpress/logic/simulation.py` | 自己対戦(固定シードで再現できる。logic だけで 1 局を完走する) |
+| `coltexpress/logic/tracking.py` | 画面から分からない相手の選択を、合法な進み方の候補として持ち、観測(`Sight`)と合わない候補を捨てる |
+| `coltexpress/vision/screens.py`、`layout.py` | 画面の種類の判別(未知は UNKNOWN)、画面の固定の座標と押してはいけない領域(`FORBIDDEN`) |
+| `coltexpress/vision/train_view.py`、`tokens.py`、`board_scan.py` | 車両の位置と番号(カメラの倍率をそろえる)、車両ごとの盗賊・保安官・略奪品、横ドラッグで撮った複数画面から最初の盤面を作る |
+| `coltexpress/vision/hud.py`、`turn_track.py`、`hand.py`、`played_cards.py`、`prompts.py` | 上部の丸(手番・弾・略奪品)と所持金、ターンの枠とラウンド・フェイズの表示、手札、場に出たカード、選択の印 |
+| `coltexpress/vision/sight.py`、`recognizer.py`、`observer.py` | 画面 1 枚から追跡の観測を作る、追跡中の状態との照合、共通基盤の `Recognizer` の実装(追跡と待ち・停止の判断) |
+| `coltexpress/vision/executor.py` | `MoveExecutor`(手札のドラッグ、ボタンのタップ、選択の印のタップ。送る前後に画面と対象を確かめ、禁止領域には送らない) |
+| `coltexpress/vision/describe.py`、`templates.py` | 評価セットの正解と比べる要素への分解、テンプレートの読み込み |
+| `coltexpress/data/*.json`、`strategy.toml` | 行動カード、車両、略奪品、ラウンドカードの定義(出典は各ファイル)、評価の重み |
+| `coltexpress/data/templates/` | 認識のテンプレート(グループごと。ボタン・立ち絵・数字・札・イベントなど)。`scripts/coltexpress/build_templates.py` が記録画面から作る |
 | `ssb2/__init__.py` | 大戦略SSB2の `GamePlugin` |
 | `ssb2/logic/models.py` | `Ssb2State`、`Ssb2Move`、`WeaponSpec` など |
 | `ssb2/logic/rules.py` | 大戦略SSB2の `Rules` |

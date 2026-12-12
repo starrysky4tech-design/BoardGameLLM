@@ -270,6 +270,41 @@ HiveMove = Place | Move | Pass
 - 同一性の比較は `normalized()` の結果で行う。盤の絶対位置を持つと、盤の拡大・移動で状態が変わったように見えるため
 - 駒の動きの細則(ワンハイブ、滑り込み、ゲートの禁止)は `docs/ideas/Hive_アプリ内ルール.md` が正本。実装の期待値はそこから手で作る
 
+### Colt Expressのモデル
+
+実装は `plugins/coltexpress/logic/models.py`。車両の番号は最後尾が 0、機関車が末尾。ルールの正本はルールブック(出典と細則は `.steering/20261111-phase-coltexpress/RESULT.md` §3)。
+
+```python
+@dataclass(frozen=True)
+class Spot:     car: int; roof: bool = False                 # 車両と、車内か屋根か
+
+@dataclass(frozen=True)
+class Loot:     kind: LootKind; value: int | None = None     # None は伏せられた財布(額が分からない)
+
+@dataclass(frozen=True)
+class Bandit:                                                # 盗賊1人
+    character: Character; spot: Spot; loot: tuple[Loot, ...]
+    bullets_left: int; bullets_received: int; hand_count: int
+    hand: tuple[Card, ...] | None                            # None は中身が分からない(相手)
+    deck: tuple[Card, ...] | None                            # 山札の順。模擬のときだけ持つ
+
+@dataclass(frozen=True)
+class ColtState:
+    players: tuple[Bandit, ...]                              # 時計回りの席順。me が自分
+    marshal: int; floor: tuple[tuple[Spot, Loot], ...]      # 保安官の車両、床の略奪品
+    rounds: tuple[RoundCard | None, ...]                     # 5 ラウンド。None はまだめくられていない
+    phase: Phase                                             # DEAL / PLANNING / EXECUTION / FINISHED
+    stack: tuple[PlayedCard, ...]                            # 場に出たカード。先に出したものが先頭(解決もこの順)
+    pending: Pending | None                                  # 実行フェイズで、いま選ぶもの(Stage)と選ぶ人
+
+ColtMove = Acknowledge | PlayCard | DrawCards | MoveTo | ChangeFloor | Shoot | Rob | Punch | DropLoot | Knock | MoveMarshal
+```
+
+- 1 操作 = 1 手。計画フェイズは `PlayCard` か `DrawCards`、実行フェイズは `pending` の段階に応じた選択(`MoveTo`、`Shoot` など)
+- 相手の手札と、裏向きのカードの中身は `None`(分からない)。思考は `belief.sample` で標本化してから使う
+- `apply` は乱数を使わない。配り直し(`Phase.DEAL`)だけ、乱数を引数で受ける `deal` で行う
+- 行動カードの 10 枚の内訳、車両ごとの略奪品、ラウンドカードの並びは、ルールブックに本文が無い。実機の対局から起こした(`data/*.json`)
+
 ### 大戦略SSB2のモデル
 
 ```python
@@ -834,6 +869,51 @@ score = 2 × (相手の女王の周囲の埋まり数 - 自分の女王の周囲
 3. **現金の予備が薄く、揃えた色に家を建てる余力が無かった。** 購入と競りに、上限まで現金を使った。揃った色の建設の資金を、購入の予備に入れる(未実装)。
 4. **取引で対案を出す操作が無い。** 判定は実装したが、実機で出す操作は未実装で、毎回断る。
 5. **AI の方針の把握が足りない。** Easy の AI は、購入を拒まず、定価を超えて競り、1 : 1 の提案には対案を返す。記録は `.steering/20261104-monopoly-autoplay-handoff/scripts/events_game2_easy.log`。
+
+### Colt Expressの手の選択
+
+**目的**: 計画フェイズの出すカード、実行フェイズの選択から、5 ラウンド終了時の所持金の差と順位を高める手を選ぶ。実装は `plugins/coltexpress/logic/strategy.py`、重みと試行回数は `data/strategy.toml`(値はすべて仮で、自己対戦と実機の対局で直す)。
+
+1. 合法手が 1 つなら、それを返す
+2. `belief.sample` で、見えない情報(相手の手札と山札、裏向きのカード、伏せた財布の額、自分の山札の順)を標本化する。標本化の最初に `hide` を通すので、全部が分かる状態(自己対戦)を渡しても、見えないはずの情報は使わない
+3. 候補の手ごとに、今のラウンドの終わりまで模擬する(自分の残りの手と相手は `opponents.py` の規則ベースの方針)。標本と相手の乱数は候補の手の間で共通にして、差のばらつきを減らす
+4. 評価値(`evaluation.py`、単位 $)の平均が最も高い手を返す。試行は `min_samples` 回(4)は回し、持ち時間が切れるか `max_samples`(40)に達したら止める。探索木は作らない
+5. 次のラウンドカードは扱わない(模擬は今のラウンドの終わりまで)
+
+```text
+評価値 = 自分の略奪品の合計 - rival × 相手の最大の合計
+       + gunslinger × (ガンスリンガーを取る見込み) × (進行度 + 撃った数)
+       - bullet_received × 受けた弾 × (1 - 進行度)
+       - roof_distance × 金庫・宝石までの車両数
+終局: 上の式の略奪品の合計を、ガンスリンガーを含む最終の所持金に替え、1 位なら final_rank を加える
+```
+
+自己対戦(`simulation.py`、`scripts/coltexpress/selfplay.py`)で、不正な手が出ないことと、規則ベースの相手 3 人に対する 1 位の割合を測る。
+
+### Colt Expressの認識と追跡
+
+実装は `plugins/coltexpress/vision/` と `logic/tracking.py`。取得画像(横向き 2432x1080)を基準にする。
+
+**盤面の位置は画面から読まず、論理側で追跡する。** カメラが動くので、盗賊・保安官・略奪品の場所を固定の座標で読めず、相手のカードは裏向き・演出中で取りこぼすため。画面は追跡の検算に使う。
+
+| 場面 | 認識と追跡 |
+|---|---|
+| 最初の盤面 | ラウンド 1 の最初の自分の番でだけ、盤を横ドラッグして複数枚撮り(`board_scan.py`)、車両ごとの盗賊・略奪品から作る。ルールの開始時の配置と合わなければ、理由を返して止まる。認識が入力を送るのは、この視点の移動だけ |
+| 計画フェイズ | 相手は中身の分からないカードを 1 枚出したとする。3 枚引いていた場合は、実行フェイズの食い違いで分かる |
+| 実行フェイズ | 相手の裏のカードと選択を、合法な進み方の候補(`Node`)として持つ。解決中のカード、上段の数、映っている車両、選択の印(`Sight`)と合わない候補を捨てる。候補の上限は 60 万で、超えたら止まる |
+| 手を決める画面 | 間をあけて 2 回、同じに読めたときだけ使う。読めないもの(None)は比べない。手を決める根拠(選択の印)は、読めたもの全部が合法な選択肢と一致することを求める |
+
+- 画面の種類は `screens.py`。どれにも当たらない画面は UNKNOWN(推測で別の画面にしない)。撮り直しは 1 回の認識の中で 5 回まで
+- 数字は白い字の見本との照合、車両は屋根の帯の色、立ち絵・札・イベントはテンプレートで読む。VLM は使わない
+- 読めなかったものは既定値で埋めず、止める(UNKNOWN)か待つ(WAITING)
+
+**手の実行**(`executor.py`): 操作は 3 種類(手札のカードを上へドラッグ、ボタンのタップ、盤の上の選択の印のタップ)。どれも確認が無く、誤操作がそのまま 1 手になる。
+
+- 送る前に、画面の種類と対象を確かめる。画面が想定と違う、対象が 1 つに決まらない、押す点が禁止領域(`layout.FORBIDDEN`)に入るのどれかなら、入力を送らず止まる。選択の印は、読めた印だけで 1 つに決まるときだけ押す
+- 送った後に、画面が変わったかを確かめる
+- 座標は、画像ごとの左端のずれ(`layout.content_offset`)を足して送る
+
+**確認の範囲と限界**(`RESULT.md` §3.9〜3.11): 4 人のローカル対局(ジャンゴ)を、終局まで 1 局打った(1 位)。ただし途中で 7 回止まり、直して保存した記憶から再開した。止まらずに通せることは**未確認**。弱点は、相手の行動を取りこぼすと候補が数十万に増え、画面が 1 分近く止まって見えること、屋根の姿勢の見本が一部のキャラクターに無いこと、3・5・6 人の配置が未観測なこと。
 
 ### 大戦略SSB2の1部隊の判断
 
