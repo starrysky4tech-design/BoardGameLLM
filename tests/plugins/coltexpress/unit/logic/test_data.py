@@ -28,5 +28,6 @@ def test_round_cards_of_two_to_four_players() -> None:
     cards = round_cards()
 
     assert sum(not c.station for c in cards) == 7  # 4 人用は 7 枚すべて観測済み
+    assert sum(c.station for c in cards) == 3  # 駅も 3 枚すべて観測済み(p.2)
     assert all(len(c.turns) >= 3 for c in cards)
     assert loot_data().bullets_per_player == 6
