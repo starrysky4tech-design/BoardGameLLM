@@ -89,10 +89,19 @@ def _count(image: NDArray[np.uint8], icon: Box) -> int | None:
     return 1 if np.count_nonzero(white_mask(crop(image, area))) < DIGIT_WHITE_MIN else None
 
 
-def _read_floor(image: NDArray[np.uint8], car: CarView, dy: int) -> Floor | None:
+def _overlaps(a: Box, b: Box) -> bool:
+    return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
+
+
+def _read_floor(
+    image: NDArray[np.uint8], car: CarView, dy: int, text: Box | None = None
+) -> Floor | None:
     if LOOT_ZONE[1] + dy > LOOT_BOTTOM_VISIBLE:
         return None
     box = _zone(car.anchor, LOOT_ZONE, dy)
+    # 寄った画面を縮めると、画面下の文字が床の高さに来る。重なる物は見えず、少なく読む
+    if text is not None and _overlaps(box, text):
+        return None
     icons = load_group("floor")
     counts: dict[str, int] = {}
     for kind, names in (("gem", ("gems", "gem")), ("purse", ("purses", "purse"))):
@@ -114,8 +123,10 @@ def _read_floor(image: NDArray[np.uint8], car: CarView, dy: int) -> Floor | None
     return floor if fits or floor.gems + floor.purses > 0 else None
 
 
-def read_car(image: NDArray[np.uint8], car: CarView, dy: int) -> CarContents:
-    """`image` は基準の左端にそろえた画面。"""
+def read_car(
+    image: NDArray[np.uint8], car: CarView, dy: int, text: Box | None = None
+) -> CarContents:
+    """`image` は基準の左端にそろえた画面。`text` は、画面に固定の文字が重なる範囲。"""
     bandits: list[tuple[str, bool]] = []
     marshal = False
     found: dict[str, tuple[float, bool]] = {}
@@ -134,7 +145,7 @@ def read_car(image: NDArray[np.uint8], car: CarView, dy: int) -> CarContents:
         else:
             bandits.append((name, roof))
     inside = dy <= ROOF_VIEW_DY
-    return CarContents(_read_floor(image, car, dy), tuple(sorted(bandits)), marshal, inside)
+    return CarContents(_read_floor(image, car, dy, text), tuple(sorted(bandits)), marshal, inside)
 
 
 def read_row(
@@ -150,12 +161,13 @@ def read_row(
     first = train.cars[0].anchor
     offset = layout.content_offset(image) or 0
     points = [train.level_x(x - offset) for x in marks]
+    text = train.level_box(layout.BANNER_TEXT_BOX)
     return [
         (
             round((car.anchor - first) / PITCH),
             car.index,
             replace(
-                read_car(train.view, car, train.dy),
+                read_car(train.view, car, train.dy, text),
                 covered=any(car.anchor + INSIDE[0] <= x <= car.anchor + INSIDE[1] for x in points),
             ),
         )

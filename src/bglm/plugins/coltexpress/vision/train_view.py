@@ -16,6 +16,7 @@ from numpy.typing import NDArray
 
 from bglm.plugins.coltexpress.vision import layout
 from bglm.plugins.coltexpress.vision.screens import ScreenKind, classify_screen
+from bglm.toolkit.images import Box
 from bglm.toolkit.screen import has_size
 
 ROOF_ROW = 542  # 通常の高さでの、帯の中ほどの行
@@ -55,6 +56,12 @@ class Train:
     def level_x(self, x: int) -> int:
         """元の画面(左端をそろえた座標)の x を、`view` の x にする。"""
         return round(CONTENT[0] + (x - CONTENT[0]) / self.zoom)
+
+    def level_box(self, box: Box) -> Box:
+        """画面に固定の枠が、`view` で重なる範囲。縦は、屋根の帯の行を中心に縮めて(広げて)いる。"""
+        left, top, right, bottom = box
+        upper, lower = (round(ZOOM_ROW + (y - ZOOM_ROW) / self.zoom) for y in (top, bottom))
+        return (self.level_x(left), upper, self.level_x(right), lower)
 
 
 def roof_masks(image: NDArray[np.uint8]) -> tuple[NDArray[np.bool_], NDArray[np.bool_]]:
