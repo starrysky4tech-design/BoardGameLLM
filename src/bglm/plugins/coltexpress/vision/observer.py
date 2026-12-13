@@ -44,6 +44,8 @@ STOPPING_SCREENS = {ScreenKind.SELECT, ScreenKind.PAUSE, ScreenKind.ERROR, Scree
 OVER_SCREENS = {ScreenKind.WINNER, ScreenKind.RESULT}
 CARD_SCREENS = {ScreenKind.CARD_PLANNING, ScreenKind.CARD_EXECUTION}
 STABLE_SEC = 0.7  # この間をあけて撮り直し、同じに読めたら使う
+# 選択の印がある画面は、「あなたの番」の文字が印に重なって、印を読み落とす間がある。文字が消えるまで待って撮り直す
+MARKER_SETTLE_SEC = 2.0
 BACKLOG_MAX = 200  # 待ちの間の画面を溜める上限(2 秒に 1 枚で約 7 分)
 UNKNOWN_TRIES = 5  # 種類の分からない画面(札が出てくる途中など)は、この回数まで撮り直す
 UNREADABLE_LIMIT = 10  # 自分の番で、配り直し後の表示を続けてこの回数読めなければ止める
@@ -211,6 +213,12 @@ class ColtRecognizer:
         second = recognizer.read_frame(again)
         if second.kind is not reading.kind or read_sight(second, again, total) != sight:
             return _result(UiKind.WAITING, screen)
+        if banner.phase is Phase.EXECUTION:
+            self._sleep(MARKER_SETTLE_SEC)
+            last = io.capture().image
+            third = recognizer.read_frame(last)
+            if third.kind is not reading.kind or read_sight(third, last, total) != sight:
+                return _result(UiKind.WAITING, screen)
         if banner.phase is Phase.EXECUTION:
             return self._execution(reading, sight)
         # ラウンドの数字が読めない画面は、追跡のラウンドと同じとみなす
