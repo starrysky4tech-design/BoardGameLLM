@@ -27,3 +27,7 @@ class UserAbortError(BglmError):
 
 class ReplayExhaustedError(BglmError):
     """リプレイ用の画像を使い切った。"""
+
+
+class VlmError(BglmError):
+    """VLM を利用できない(接続失敗、時間切れ、応答がスキーマに合わない)。"""

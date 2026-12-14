@@ -8,13 +8,23 @@ from typing import Annotated, Any
 
 import typer
 
+from bglm.application.diagnosis import classify_screen
 from bglm.application.evaluation import EvalHarness
 from bglm.application.registry import PluginRegistry
 from bglm.application.replay import Replayer, ReplayError
 from bglm.cli import wiring
+from bglm.core.config import VlmConfig
 from bglm.core.errors import BglmError
 from bglm.core.models import Point, StopReason, Tap
-from bglm.infrastructure.run_logger import FsRunReader, PngStore, load_frame, load_steps, write_png
+from bglm.infrastructure.run_logger import (
+    FsRunReader,
+    PngStore,
+    load_frame,
+    load_steps,
+    read_png,
+    write_png,
+)
+from bglm.infrastructure.vlm_client import OpenAiVlmClient
 
 TARGET_RATE = 0.95  # docs/01 の「要素単位の正答率」
 
@@ -182,6 +192,30 @@ def replay(
             f"手 {_move_text(r.chosen_move)}  {mark}"
         )
     raise typer.Exit(0 if all(r.consistent for r in results) else 1)
+
+
+@app.command()
+def diagnose(
+    target: Annotated[str, typer.Argument(help="画像のパス、または run_id")],
+    game: Annotated[
+        str | None, typer.Option("--game", help="この設定の [vlm] を使う(省くと既定値)")
+    ] = None,
+    config: ConfigPath = None,
+    runs_dir: RunsDir = wiring.RUNS_DIR,
+) -> None:
+    """停止した画面を、ローカルの VLM で menu / play / dialog / result に分類する。"""
+    if config is not None and game is None:
+        raise _fail("--config を使うときは --game も指定する")
+    try:
+        vlm = wiring.load_config(game, config).vlm if game is not None else VlmConfig()
+        client = OpenAiVlmClient(vlm)
+        if Path(target).is_file():
+            kind = classify_screen(client, read_png(Path(target)))
+        else:
+            kind = wiring.diagnose_run(runs_dir / target, client, vlm.model)
+    except (BglmError, OSError, ValueError) as e:
+        raise _fail(str(e)) from e
+    typer.echo(wiring.kind_line(kind))
 
 
 def _move_text(move: Any) -> str:

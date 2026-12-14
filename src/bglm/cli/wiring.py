@@ -12,16 +12,29 @@ from typing import Any
 import numpy as np
 from numpy.typing import NDArray
 
+from bglm.application.diagnosis import (
+    DIAGNOSABLE_REASONS,
+    KIND_LABELS,
+    ScreenKind,
+    classify_screen,
+)
 from bglm.application.game_io import DryRunDriver, LiveGameIo
 from bglm.application.runner import AgentRunner, Mode
 from bglm.application.safety import AbortFlag, KeyboardAbortWatcher, SafetyGuard
 from bglm.core.config import AndroidTarget, GameConfig, load_game_config
-from bglm.core.errors import ConfigError
+from bglm.core.errors import BglmError, ConfigError, VlmError
 from bglm.core.models import Frame, RunSummary, StepRecord
-from bglm.core.protocols import GamePlugin, InputDriver, RunSink, ScreenSource
+from bglm.core.protocols import GamePlugin, InputDriver, RunSink, ScreenSource, VlmClient
 from bglm.infrastructure.adb_device import AdbDevice
 from bglm.infrastructure.change_detector import PixelRatioDetector
-from bglm.infrastructure.run_logger import RunLogger, prune_runs
+from bglm.infrastructure.run_logger import (
+    RunLogger,
+    load_frame,
+    load_steps,
+    prune_runs,
+    save_diagnosis,
+)
+from bglm.infrastructure.vlm_client import OpenAiVlmClient
 
 CONFIG_DIR = Path("config")
 RUNS_DIR = Path("runs")
@@ -88,6 +101,21 @@ class ConsoleSink:
         self._inner.save_summary(summary)
 
 
+def kind_line(kind: ScreenKind) -> str:
+    return f"画面の分類: {kind}({KIND_LABELS[kind]})"
+
+
+def diagnose_run(run_dir: Path, client: VlmClient, model: str) -> ScreenKind:
+    """実行ログの最後の画面を分類し、diagnosis.json に残す。"""
+    record = next((r for r in reversed(load_steps(run_dir)) if r.frame_paths), None)
+    if record is None:
+        raise VlmError(f"分類する画像が無い: {run_dir}")
+    relative = record.frame_paths[-1]  # 最後に取得した画面が、止まった原因
+    kind = classify_screen(client, load_frame(run_dir, relative).image)
+    save_diagnosis(run_dir, {"step": record.step, "frame": relative, "kind": kind, "model": model})
+    return kind
+
+
 def execute_run(
     *,
     plugin: GamePlugin[Any, Any],
@@ -102,8 +130,12 @@ def execute_run(
     watch_keyboard: bool = True,
     now: Callable[[], datetime] = datetime.now,
     sleep: Callable[[float], None] = time.sleep,
+    vlm: VlmClient | None = None,
 ) -> RunSummary:
-    """1回の実行。dry_run のときは、入力をどこにも送らずにループを回す。"""
+    """1回の実行。dry_run のときは、入力をどこにも送らずにループを回す。
+
+    vlm を省くと、設定で有効なときだけ、停止した画面の分類に実際の VLM を使う。
+    """
     flag = AbortFlag()
     guard = SafetyGuard(config.runner, flag)
     io = LiveGameIo(source, DryRunDriver() if dry_run else driver, flag.is_set)
@@ -131,6 +163,13 @@ def execute_run(
     finally:
         if watcher is not None:
             watcher.stop()
+    if config.vlm.enabled and summary.stop_reason in DIAGNOSABLE_REASONS:
+        echo("停止した画面を分類中(数十秒かかる)")
+        try:
+            client = vlm or OpenAiVlmClient(config.vlm)
+            echo(kind_line(diagnose_run(runs_root / run_id, client, config.vlm.model)))
+        except (BglmError, OSError, ValueError) as e:  # 分類の失敗で、停止の扱いは変えない
+            echo(f"VLM を利用できません: {e}")
     prune_runs(runs_root, int(config.runner.log_limit_gib * GIB), protect=frozenset({run_id}))
     return summary
 

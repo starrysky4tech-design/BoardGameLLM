@@ -11,7 +11,7 @@ runner = CliRunner()
 
 def test_help_lists_every_command() -> None:
     output = runner.invoke(app, ["--help"]).output
-    for name in ("run", "capture", "calibrate", "eval", "replay"):
+    for name in ("run", "capture", "calibrate", "eval", "replay", "diagnose"):
         assert name in output
 
 

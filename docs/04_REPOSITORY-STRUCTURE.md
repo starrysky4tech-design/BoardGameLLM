@@ -196,6 +196,7 @@ scripts/
 | `application/evaluation.py` | `EvalHarness` |
 | `application/registry.py` | `PluginRegistry` |
 | `application/dataset.py` | `DatasetBuilder` |
+| `application/diagnosis.py` | 停止した画面の分類 |
 | `core/models.py` | `Frame`、`InputAction`、`Recognition`、`StepRecord` など |
 | `core/protocols.py` | `ScreenSource`、`InputDriver`、`GamePlugin` など |
 | `core/errors.py` | 例外の定義 |

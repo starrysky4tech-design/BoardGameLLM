@@ -6,8 +6,9 @@
 import tomllib
 from pathlib import Path
 from typing import Annotated, Literal
+from urllib.parse import urlsplit
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from bglm.core.errors import ConfigError
 
@@ -47,10 +48,33 @@ class RunnerConfig(_Frozen):
     log_limit_gib: float = Field(default=20.0, gt=0.0)  # (仮)
 
 
+# 画面の画像を外へ送らないため、VLM の接続先は自分の PC だけを許す(docs/03「データ保護」)
+LOCAL_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
+
+
+class VlmConfig(_Frozen):
+    enabled: bool = False  # 停止後の自動分類。`bglm diagnose` はこの値に関係なく呼ぶ
+    base_url: str = "http://127.0.0.1:11434/v1"  # Ollama の OpenAI 互換 API
+    model: str = Field(default="qwen3-vl:4b-instruct", min_length=1)
+    # 読み込み約43秒 + 推論約21秒(2026-12-13 実測)に余裕を足した値
+    timeout_sec: float = Field(default=180.0, ge=10.0, le=600.0)
+
+    @field_validator("base_url")
+    @classmethod
+    def _local_only(cls, value: str) -> str:
+        parts = urlsplit(value)
+        if parts.scheme not in ("http", "https") or parts.hostname not in LOCAL_HOSTS:
+            raise ValueError(
+                f"VLM の接続先は自分の PC だけ(127.0.0.1 / localhost / ::1): {value!r}"
+            )
+        return value
+
+
 class GameConfig(_Frozen):
     game: str = Field(min_length=1)
     target: Target
     runner: RunnerConfig = RunnerConfig()
+    vlm: VlmConfig = VlmConfig()
 
 
 def load_game_config(path: Path) -> GameConfig:

@@ -10,11 +10,11 @@
 | OS | Windows 11 Home |
 | CPU | Intel Core i7-10700(物理8コア・16スレッド) |
 | GPU | NVIDIA GeForce GTX 1650(VRAM 4GB) |
-| メモリ | 16GB |
+| メモリ | 32GB |
 | 実機 | SHARP AQUOS sense8 SHG11(Android 16、1080×2432) |
 | adb | `J:\Dev\AndroidStudio\platform-tools\adb.exe`(PATHに登録済み) |
 | uv | 導入済み |
-| Ollama | 導入済み。Qwen3-VL系のモデルは未導入 |
+| Ollama | 導入済み。Qwen3-VL の 2B / 4B / 8B(instruct)を取得済み |
 
 ## テクノロジースタック
 
@@ -48,7 +48,6 @@ Androidの取得と入力は、ライブラリを使わず `adb` コマンドを
 | ONNX Runtime(CPU版) | 小型CNNの推論 | テンプレートマッチングで読めない要素が出たとき。CPUで動くのでVRAMを使わない |
 | PyTorch | 小型CNNの学習 | 同上。GTX 1650で学習し、ONNXへ書き出す |
 | RapidOCR(onnxruntime) | 文字と数字の読み取り | 数字テンプレートで足りないとき |
-| openai(Python SDK) | OpenAI互換APIの呼び出し | F8の着手時 |
 
 バージョンは導入時の最新安定版を `uv.lock` で固定する。
 
@@ -56,7 +55,7 @@ Androidの取得と入力は、ライブラリを使わず `adb` コマンドを
 
 | 技術 | 用途 | 選定理由 |
 |------|------|----------|
-| Ollama | 既定の推論サーバ | 導入済みで、OpenAI互換APIを持つ |
+| Ollama | 既定の推論サーバ | 導入済みで、OpenAI互換APIを持つ。呼び出しは標準の `urllib` で行い、SDKは使わない(使うAPIが1つのため) |
 | llama.cpp(llama-server) | 代替の推論サーバ | GPUへ載せる層数とLoRAの指定を細かく制御できる |
 
 候補モデルは `docs/01` の前提に従う。候補モデルのGGUFが利用できるか、LoRAとの組み合わせが動くかは F8 の着手時に確認する。
@@ -169,7 +168,8 @@ GPUメモリの制約は `docs/01` の非機能要件が正本。以下はそれ
 | テンプレートマッチング | CPU | 0 | |
 | 小型CNNの推論 | CPU | 0 | ゲームとVRAMを奪い合わない |
 | 思考ロジック | CPU | 0 | `docs/01` の要件 |
-| VLM(Qwen3-VL-2B 4bit) | GPU 80% / CPU 20% | 約1.1GB(ゲームと同時のピークは全体で3.5GB。Phase 0で実測) | 下記の切り替え手順に従う。4Bは載らない見込み |
+| VLM(Qwen3-VL-4B) | GPU 46% / CPU 54% | 約1.7GiB(`ollama ps` の値) | Android 版の対局(PCのゲームなし)で使う。下記の切り替え手順に従う |
+| VLM(Qwen3-VL-2B) | GPU 80% / CPU 20% | 約1.1GB(大戦略SSB2と同時のピークは全体で3.5GB。Phase 0で実測) | PCのゲームと同時に使う場合の候補。4Bとの同時実行は未計測 |
 
 ### VLMの配置の判断
 
@@ -182,7 +182,7 @@ graph TD
     D -- いいえ --> F[CPU実行]
 ```
 
-VLMは読み取りの最後の手段であり、呼ぶ回数が少ない前提なのでCPU実行でも成立する見込みである。大戦略SSB2でVLMが必要な場面は実行の途中で発生するため、ゲームのグラフィック設定を下げてVRAMを空ける余地も残す。
+VLMは読み取りの最後の手段であり、呼ぶ回数が少ない前提なのでCPUとの分割実行でも成立する。画面の分類は1枚あたり4Bで約21秒、8Bで約48秒(8BはGPUに31%)で、正解数は同じだった。条件と結果は `.steering/20261213-llm-vlm-measurement/RESULT.md`。大戦略SSB2でVLMが必要な場面は実行の途中で発生するため、ゲームのグラフィック設定を下げてVRAMを空ける余地も残す。
 
 ## データ永続化戦略
 
@@ -294,7 +294,7 @@ VLMは読み取りの最後の手段であり、呼ぶ回数が少ない前提�
 
 ### 環境要件
 - **OS**: Windows 11(PCゲームの入力にWin32 APIを使う)
-- **メモリ**: 16GB。VLMをCPUで動かす場合はモデルサイズ分の空きが必要
+- **メモリ**: 32GB。VLMをCPUで動かす場合はモデルサイズ分の空きが必要
 - **ディスク**: 実行ログの上限 + 数GB
 - **外部依存**: adb(Android)、Windows版の大戦略SSB2、VLMサーバ(F8のみ)
 

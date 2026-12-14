@@ -6,6 +6,7 @@ from typing import Any, Protocol, runtime_checkable
 
 import numpy as np
 from numpy.typing import NDArray
+from pydantic import BaseModel
 
 from bglm.core.models import (
     ExecutionResult,
@@ -19,6 +20,18 @@ from bglm.core.models import (
     TimeBudget,
     VlmProfile,
 )
+
+
+class VlmClient(Protocol):
+    """ローカルの VLM に画像を1枚渡し、スキーマに沿った応答を受け取る。失敗は VlmError。"""
+
+    def ask[T: BaseModel](
+        self,
+        image: NDArray[np.uint8],
+        prompt: str,
+        schema: type[T],
+        adapter: str | None = None,
+    ) -> T: ...
 
 
 class ScreenSource(Protocol):

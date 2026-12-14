@@ -20,6 +20,7 @@ from numpy.typing import NDArray
 from bglm.core.models import Frame, RunSummary, StepRecord, StopReason
 
 MEMORY_FILE = "memory.pkl"
+DIAGNOSIS_FILE = "diagnosis.json"
 
 
 def write_png(path: Path, image: NDArray[np.uint8]) -> None:
@@ -82,6 +83,11 @@ class RunLogger:
 
     def save_summary(self, summary: RunSummary) -> None:
         _write_json(self.run_dir / "run.json", summary.to_jsonable())
+
+
+def save_diagnosis(run_dir: Path, data: dict[str, object]) -> None:
+    """停止画面の分類を、実行のディレクトリに残す。"""
+    _write_json(run_dir / DIAGNOSIS_FILE, data)
 
 
 def load_summary(run_dir: Path) -> RunSummary:
