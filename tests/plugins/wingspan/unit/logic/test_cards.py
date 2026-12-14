@@ -7,6 +7,7 @@ import pytest
 
 from bglm.plugins.wingspan.logic.cards import UnknownCardError, default_table, load_birds
 from bglm.plugins.wingspan.logic.models import Food, Habitat, Nest, Timing
+from bglm.plugins.wingspan.vision.names import match_name
 
 TABLE = default_table()
 
@@ -67,3 +68,20 @@ def test_duplicate_names_are_rejected(tmp_path) -> None:  # type: ignore[no-unty
     path.write_text('{"birds":[' + bird + "," + bird + "]}", encoding="utf-8")
     with pytest.raises(ValueError, match="重複"):
         load_birds(path)
+
+
+def test_cowbird_has_no_nest_and_no_eggs() -> None:
+    # クロコウウチョウ: 草原、虫 + 種、5 点、36cm、桃色。巣の印も卵の印も無い(抱卵しない鳥)
+    cowbird = TABLE.bird("クロコウウチョウ")
+    assert (cowbird.nest, cowbird.egg_limit, cowbird.wingspan_cm) == (Nest.NONE, 0, 36)
+    assert cowbird.power.timing is Timing.BETWEEN_TURNS
+
+
+def test_every_name_is_matched_to_itself() -> None:
+    # 似た名前(ミドリツバメとスミレミドリツバメなど)を足しても、自分の名前は読める
+    unreadable = [
+        name
+        for name in TABLE.birds
+        if (found := match_name(name, TABLE.birds)) is None or found.name != name
+    ]
+    assert unreadable == []

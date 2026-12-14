@@ -139,3 +139,11 @@ def test_goal_points_uses_mode() -> None:
     tile = GoalTile("birds_in_habitat", "forest")
     assert goal_points(tile, (a, b), 0, GoalMode.MAJORITY, nest_of) == [4, 1]
     assert goal_points(tile, (a, b), 0, GoalMode.PER_ITEM, nest_of) == [2, 1]
+
+
+@pytest.mark.parametrize("kind", ["nest_birds_with_eggs", "eggs_in_nest"])
+@pytest.mark.parametrize("nest", [Nest.PLATFORM, Nest.BOWL, Nest.CAVITY, Nest.GROUND])
+def test_a_bird_without_a_nest_counts_for_no_nest_goal(kind: str, nest: Nest) -> None:
+    # 巣の目的は、印の一致する鳥と星の鳥を数える(R p.8)。印の無い鳥はどれにも当たらない
+    nestless = board(grass=[PlacedBird("印なし", eggs=1)])
+    assert count_goal(GoalTile(kind, nest.value), nestless, lambda _n: Nest.NONE) == 0

@@ -41,6 +41,7 @@ class Nest(StrEnum):
     CAVITY = "cavity"  # 樹洞
     GROUND = "ground"  # 地上
     STAR = "star"  # 星(どの種類にも数える。R p.8)
+    NONE = "none"  # 巣の印が無い(クロコウウチョウ)。巣の目的にもボーナスにも数えない
 
 
 class Timing(StrEnum):

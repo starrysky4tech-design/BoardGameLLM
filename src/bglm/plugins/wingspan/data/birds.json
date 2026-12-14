@@ -1,5 +1,5 @@
 {
-  "_comment": "鳥の表。対局で見えた札の画像から、人が印(生息地・コスト・巣・卵の上限・翼長・点)を読んで入れた。180 枚のうちの一部(出典: source の画像名。datasets/raw/wingspan/feasibility/)。cost: foods=必ず払う餌('+')、either=true なら '/'(どれか 1 つ)、wild=何でもよい個数。habitats: forest / grassland / wetland。nest: platform=皿 bowl=椀 cavity=樹洞 ground=地上 star=星。power.timing: when_played=白 when_activated=茶 between_turns=桃 none。kind は powers/registry.py の種類名で、未実装の種類は Unmodeled として扱う。name_en は名前のボーナスの判定用(付録 A p.4)で、判明した分だけ入れる(未記入なら数えない)。",
+  "_comment": "鳥の表。対局で見えた札の画像から、人が印(生息地・コスト・巣・卵の上限・翼長・点)を読んで入れた。180 枚のうちの一部(出典: source の画像名。datasets/raw/wingspan/feasibility/)。cost: foods=必ず払う餌('+')、either=true なら '/'(どれか 1 つ)、wild=何でもよい個数。habitats: forest / grassland / wetland。nest: platform=皿 bowl=椀 cavity=樹洞 ground=地上 star=星。power.timing: when_played=白 when_activated=茶 between_turns=桃 none。kind は powers/registry.py の種類名で、未実装の種類は Unmodeled として扱う。name_en は名前のボーナスの判定用(付録 A p.4)で、判明した分だけ入れる(未記入なら数えない)。nest の none は巣の印が無い札。2026-12-14 に足した 39 枚は Claude が画像から読んだ値で、name_en は未記入(source が runs/ で始まるものは実行ログの画像で、削除されることがある)。",
   "birds": [
     {
       "name": "ヒメウタスズメ", "name_en": "Lincoln's Sparrow", "habitats": ["forest", "grassland", "wetland"],
@@ -308,6 +308,279 @@
       "points": 2, "nest": "ground", "egg_limit": 3, "wingspan_cm": 18,
       "power": {"timing": "none", "kind": "", "params": {}, "text": "(帯が無いので、能力なしと読んだ)"},
       "source": "025_opp_board.png"
+    },
+    {
+      "name": "アンナハチドリ", "habitats": ["forest", "grassland", "wetland"],
+      "cost": {"foods": [], "wild": 1, "either": false},
+      "points": 4, "nest": "bowl", "egg_limit": 2, "wingspan_cm": 13,
+      "power": {"timing": "when_activated", "kind": "unmodeled", "params": {}, "text": "あなたはプレイヤーを 1 人選ぶ。そのプレイヤーから始めて時計回りの順で、各プレイヤーは餌箱から餌を 1 個選んで獲得する。"},
+      "source": "154a.png"
+    },
+    {
+      "name": "アカケアシノスリ", "habitats": ["grassland"],
+      "cost": {"foods": ["rodent", "rodent"], "wild": 0, "either": false},
+      "points": 6, "nest": "platform", "egg_limit": 2, "wingspan_cm": 142, "predator": true,
+      "power": {"timing": "when_activated", "kind": "predator_roll_cache", "params": {"food": "rodent", "count": 1}, "text": "餌箱の外にあるダイスをすべて振る。出目にネズミが 1 つでもあるなら、あなたはネズミを 1 個獲得し、この鳥の上に蓄える。"},
+      "source": "frame_02.png"
+    },
+    {
+      "name": "アメリカチョウゲンボウ", "habitats": ["grassland"],
+      "cost": {"foods": ["invertebrate", "rodent"], "wild": 0, "either": false},
+      "points": 5, "nest": "cavity", "egg_limit": 3, "wingspan_cm": 56, "predator": true,
+      "power": {"timing": "when_activated", "kind": "predator_roll_cache", "params": {"food": "rodent", "count": 1}, "text": "餌箱の外にあるダイスをすべて振る。出目にネズミが 1 つでもあるなら、あなたはネズミを 1 個獲得し、この鳥の上に蓄える。"},
+      "source": "runs/20261114-213754-wingspan/steps/000001/frame_03.png"
+    },
+    {
+      "name": "ウロコウズラ", "habitats": ["grassland"],
+      "cost": {"foods": ["seed"], "wild": 0, "either": false},
+      "points": 0, "nest": "ground", "egg_limit": 6, "wingspan_cm": 36,
+      "power": {"timing": "when_activated", "kind": "lay_egg_on_self", "params": {"count": 1}, "text": "卵を 1 個産卵し、この鳥の上に置く。"},
+      "source": "392_now.png"
+    },
+    {
+      "name": "エントツアマツバメ", "habitats": ["forest", "grassland", "wetland"],
+      "cost": {"foods": ["invertebrate", "invertebrate"], "wild": 0, "either": false},
+      "points": 3, "nest": "star", "egg_limit": 2, "wingspan_cm": 36,
+      "power": {"timing": "when_activated", "kind": "move_if_rightmost", "params": {}, "text": "この鳥が置かれている生息地にあるカードのうち、最も右端がこのカードなら、この鳥を別の生息地に移す。"},
+      "source": "frame_01.png"
+    },
+    {
+      "name": "メキシコマシコ", "habitats": ["forest", "grassland", "wetland"],
+      "cost": {"foods": ["fruit", "seed"], "wild": 0, "either": false},
+      "points": 3, "nest": "bowl", "egg_limit": 6, "wingspan_cm": 25, "flocking": true,
+      "power": {"timing": "when_activated", "kind": "tuck_from_hand_then_draw", "params": {"draw": 1}, "text": "あなたは自分の手札からカードを 1 枚選び、この鳥の下に差し込んでもよい。そうしたなら、カードを 1 枚獲得する。"},
+      "source": "frame_02.png"
+    },
+    {
+      "name": "カロライナコガラ", "habitats": ["forest"],
+      "cost": {"foods": ["invertebrate", "seed"], "wild": 0, "either": true},
+      "points": 2, "nest": "cavity", "egg_limit": 3, "wingspan_cm": 20,
+      "power": {"timing": "when_activated", "kind": "gain_supply_cache", "params": {"food": "seed", "count": 1}, "text": "あなたは共通在庫から種を 1 個獲得し、この鳥の上に蓄える。"},
+      "source": "frame_01.png"
+    },
+    {
+      "name": "ハイイロホシガラス", "habitats": ["forest"],
+      "cost": {"foods": ["seed", "seed"], "wild": 1, "either": false},
+      "points": 5, "nest": "platform", "egg_limit": 2, "wingspan_cm": 61,
+      "power": {"timing": "when_activated", "kind": "gain_feeder_cache", "params": {"food": "seed", "count": 1}, "text": "あなたは餌箱から種を 1 個獲得する(餌箱にあるなら)。それをこの鳥の上に蓄えてもよい。"},
+      "source": "frame_01.png"
+    },
+    {
+      "name": "コリンウズラ", "habitats": ["grassland"],
+      "cost": {"foods": ["seed", "seed", "seed"], "wild": 0, "either": false},
+      "points": 5, "nest": "ground", "egg_limit": 6, "wingspan_cm": 33,
+      "power": {"timing": "when_activated", "kind": "lay_egg_on_self", "params": {"count": 1}, "text": "あなたの鳥は卵を 1 個産卵し、この鳥の上に置く。"},
+      "source": "runs/20261114-174745-wingspan/steps/000001/frame_02.png"
+    },
+    {
+      "name": "クロコウウチョウ", "habitats": ["grassland"],
+      "cost": {"foods": ["invertebrate", "seed"], "wild": 0, "either": false},
+      "points": 5, "nest": "none", "egg_limit": 0, "wingspan_cm": 36,
+      "power": {"timing": "between_turns", "kind": "on_opponent_lay_eggs_lay_on_nest", "params": {"nest": "bowl", "count": 1}, "text": "他のプレイヤーが「産卵」アクションを実行した時、この鳥は卵を 1 個産卵し、椀の巣をもつ他の鳥の上に置く。"},
+      "source": "runs/20261114-174745-wingspan/steps/000001/frame_02.png"
+    },
+    {
+      "name": "ヒメゴジュウカラ", "habitats": ["forest"],
+      "cost": {"foods": ["invertebrate", "seed"], "wild": 0, "either": false},
+      "points": 2, "nest": "cavity", "egg_limit": 4, "wingspan_cm": 20, "flocking": true,
+      "power": {"timing": "when_activated", "kind": "unmodeled", "params": {}, "text": "あなたは自分の手札からカードを 1 枚選び、この鳥の下に差し込んでもよい。そうしたなら、共通在庫から虫か種を 1 個獲得する。"},
+      "source": "runs/20261114-213754-wingspan/steps/000001/frame_02.png"
+    },
+    {
+      "name": "ニシマキバドリ", "habitats": ["grassland"],
+      "cost": {"foods": ["invertebrate", "seed"], "wild": 0, "either": false},
+      "points": 2, "nest": "ground", "egg_limit": 4, "wingspan_cm": 38,
+      "power": {"timing": "when_activated", "kind": "all_lay_egg_on_nest", "params": {"nest": "ground", "count": 1, "extra_self": 1}, "text": "各プレイヤーは、地上の巣をもつ鳥のうち 1 羽を選び、その上に卵を 1 個産卵する。あなたはさらに地上の巣をもつ別の鳥の上に卵を 1 個産卵してもよい。"},
+      "source": "runs/20261114-174745-wingspan/steps/000001/frame_02.png"
+    },
+    {
+      "name": "ハシボソキツツキ", "habitats": ["forest", "grassland"],
+      "cost": {"foods": ["fruit", "invertebrate", "seed"], "wild": 0, "either": true},
+      "points": 2, "nest": "cavity", "egg_limit": 4, "wingspan_cm": 51,
+      "power": {"timing": "when_played", "kind": "unmodeled", "params": {}, "text": "あなたは餌箱にあるすべての虫を獲得する。"},
+      "source": "runs/20261114-174745-wingspan/steps/000001/frame_03.png"
+    },
+    {
+      "name": "アメリカヘビウ", "habitats": ["wetland"],
+      "cost": {"foods": ["fish", "fish"], "wild": 0, "either": false},
+      "points": 6, "nest": "platform", "egg_limit": 2, "wingspan_cm": 114, "predator": true,
+      "power": {"timing": "when_activated", "kind": "predator_roll_cache", "params": {"food": "fish", "count": 1}, "text": "餌箱の外にあるダイスをすべて振る。出目に魚が 1 つでもあるなら、あなたは魚を 1 個獲得し、この鳥の上に蓄える。"},
+      "source": "runs/20261114-193333-wingspan/steps/000024/frame_03.png"
+    },
+    {
+      "name": "ワタリガラス", "habitats": ["forest", "grassland", "wetland"],
+      "cost": {"foods": ["rodent"], "wild": 2, "either": false},
+      "points": 5, "nest": "platform", "egg_limit": 2, "wingspan_cm": 135,
+      "power": {"timing": "when_activated", "kind": "unmodeled", "params": {}, "text": "あなたは自分の他の鳥の上から卵を 1 個捨ててもよい。そうしたなら、共通在庫から好きな餌を 2 個獲得する。"},
+      "source": "runs/20261114-213754-wingspan/steps/000001/frame_02.png"
+    },
+    {
+      "name": "ステラーカケス", "habitats": ["forest"],
+      "cost": {"foods": ["seed", "seed"], "wild": 1, "either": false},
+      "points": 5, "nest": "bowl", "egg_limit": 2, "wingspan_cm": 48,
+      "power": {"timing": "when_activated", "kind": "gain_feeder_cache", "params": {"food": "seed", "count": 1}, "text": "あなたは餌箱から種を 1 個獲得する(餌箱にあるなら)。それをこの鳥の上に蓄えてもよい。"},
+      "source": "runs/20261114-213754-wingspan/steps/000001/frame_03.png"
+    },
+    {
+      "name": "セジロコゲラ", "habitats": ["forest"],
+      "cost": {"foods": ["fruit", "invertebrate", "seed"], "wild": 0, "either": true},
+      "points": 3, "nest": "cavity", "egg_limit": 2, "wingspan_cm": 30,
+      "power": {"timing": "when_played", "kind": "unmodeled", "params": {}, "text": "あなたは森林に鳥をもう 1 枚プレイする。コストは通常どおり支払う。"},
+      "source": "runs/20261114-213754-wingspan/steps/000004/frame_03.png"
+    },
+    {
+      "name": "ヒガシアメリカオオコノハズク", "habitats": ["forest"],
+      "cost": {"foods": ["invertebrate", "rodent"], "wild": 0, "either": true},
+      "points": 4, "nest": "cavity", "egg_limit": 2, "wingspan_cm": 51, "predator": true,
+      "power": {"timing": "when_activated", "kind": "predator_roll_cache", "params": {"food": "rodent", "count": 1}, "text": "餌箱の外にあるダイスをすべて振る。出目にネズミが 1 つでもあるなら、あなたはネズミを 1 個獲得し、この鳥の上に蓄える。"},
+      "source": "runs/20261114-213754-wingspan/steps/000004/frame_03.png"
+    },
+    {
+      "name": "カオグロアメリカムシクイ", "habitats": ["wetland"],
+      "cost": {"foods": ["invertebrate"], "wild": 0, "either": false},
+      "points": 1, "nest": "bowl", "egg_limit": 4, "wingspan_cm": 18,
+      "power": {"timing": "when_activated", "kind": "unmodeled", "params": {}, "text": "あなたはカードを 2 枚獲得してもよい。そうしたなら、あなたは手番終了時に手札からカードを 1 枚捨てる。"},
+      "source": "runs/20261114-213754-wingspan/steps/000023/frame_03.png"
+    },
+    {
+      "name": "サメスズメモドキ", "habitats": ["grassland"],
+      "cost": {"foods": ["invertebrate", "seed"], "wild": 0, "either": false},
+      "points": 3, "nest": "ground", "egg_limit": 2, "wingspan_cm": 20,
+      "power": {"timing": "when_activated", "kind": "unmodeled", "params": {}, "text": "あなたの鳥は卵を 1 個産卵し、任意の鳥の上に置く。"},
+      "source": "runs/20261114-215239-wingspan/steps/000001/frame_12.png"
+    },
+    {
+      "name": "ミドリツバメ", "habitats": ["wetland"],
+      "cost": {"foods": ["fruit", "invertebrate"], "wild": 0, "either": false},
+      "points": 3, "nest": "cavity", "egg_limit": 4, "wingspan_cm": 38, "flocking": true,
+      "power": {"timing": "when_activated", "kind": "tuck_from_hand_then_draw", "params": {"draw": 1}, "text": "あなたは自分の手札からカードを 1 枚選び、この鳥の下に差し込んでもよい。そうしたなら、カードを 1 枚獲得する。"},
+      "source": "runs/20261114-215239-wingspan/steps/000001/frame_12.png"
+    },
+    {
+      "name": "ヤブタヒバリ", "habitats": ["grassland"],
+      "cost": {"foods": ["invertebrate", "seed"], "wild": 0, "either": false},
+      "points": 3, "nest": "ground", "egg_limit": 3, "wingspan_cm": 25,
+      "power": {"timing": "when_played", "kind": "draw_bonus_keep", "params": {"draw": 2, "keep": 1}, "text": "あなたはボーナスの山の上から 2 枚引き、そのうち 1 枚を選んで獲得する。"},
+      "source": "runs/20261114-220219-wingspan/steps/000001/frame_15.png"
+    },
+    {
+      "name": "ウィルソンタシギ", "habitats": ["wetland"],
+      "cost": {"foods": ["invertebrate"], "wild": 0, "either": false},
+      "points": 5, "nest": "ground", "egg_limit": 2, "wingspan_cm": 41,
+      "power": {"timing": "when_activated", "kind": "all_draw_deck", "params": {"count": 1}, "text": "各プレイヤーは、鳥の山の上からカードを 1 枚ずつ引く。"},
+      "source": "runs/20261114-220219-wingspan/steps/000001/frame_15.png"
+    },
+    {
+      "name": "アメリカミヤコドリ", "habitats": ["wetland"],
+      "cost": {"foods": ["invertebrate", "invertebrate"], "wild": 0, "either": false},
+      "points": 5, "nest": "ground", "egg_limit": 2, "wingspan_cm": 81,
+      "power": {"timing": "when_played", "kind": "unmodeled", "params": {}, "text": "鳥の山の上から「ゲーム人数+1」枚だけカードを公開する。あなたから始めて、各プレイヤーはそこから 1 枚ずつ選択し、手札に加える。あなたは残った 1 枚も獲得する。"},
+      "source": "runs/20261114-220219-wingspan/steps/000009/frame_03.png"
+    },
+    {
+      "name": "ブユムシクイ", "habitats": ["forest"],
+      "cost": {"foods": ["invertebrate"], "wild": 0, "either": false},
+      "points": 1, "nest": "bowl", "egg_limit": 3, "wingspan_cm": 15,
+      "power": {"timing": "when_activated", "kind": "gain_supply", "params": {"food": "invertebrate", "count": 1}, "text": "あなたは共通在庫から虫を 1 個獲得する。"},
+      "source": "runs/20261114-220219-wingspan/steps/000009/frame_03.png"
+    },
+    {
+      "name": "シロエリガラス", "habitats": ["grassland"],
+      "cost": {"foods": ["rodent"], "wild": 2, "either": false},
+      "points": 4, "nest": "platform", "egg_limit": 3, "wingspan_cm": 112,
+      "power": {"timing": "when_activated", "kind": "unmodeled", "params": {}, "text": "あなたは自分の他の鳥の上から卵を 1 個捨ててもよい。そうしたなら、共通在庫から好きな餌を 2 個獲得する。"},
+      "source": "runs/20261114-220219-wingspan/steps/000009/frame_03.png"
+    },
+    {
+      "name": "ムジルリツグミ", "habitats": ["grassland"],
+      "cost": {"foods": ["fruit", "invertebrate"], "wild": 0, "either": false},
+      "points": 4, "nest": "cavity", "egg_limit": 5, "wingspan_cm": 36,
+      "power": {"timing": "when_played", "kind": "unmodeled", "params": {}, "text": "あなたは草原に鳥をもう 1 枚プレイする。コストは通常どおり支払う。"},
+      "source": "runs/20261114-220726-wingspan/steps/000001/frame_24.png"
+    },
+    {
+      "name": "ムラサキツバメ", "habitats": ["grassland", "wetland"],
+      "cost": {"foods": ["invertebrate"], "wild": 0, "either": false},
+      "points": 2, "nest": "cavity", "egg_limit": 3, "wingspan_cm": 46, "flocking": true,
+      "power": {"timing": "when_activated", "kind": "tuck_from_hand_then_draw", "params": {"draw": 1}, "text": "あなたは自分の手札からカードを 1 枚選び、この鳥の下に差し込んでもよい。そうしたなら、カードを 1 枚獲得する。"},
+      "source": "runs/20261114-221158-wingspan/steps/000001/frame_24.png"
+    },
+    {
+      "name": "ウオガラス", "habitats": ["forest", "grassland", "wetland"],
+      "cost": {"foods": ["fish"], "wild": 1, "either": false},
+      "points": 6, "nest": "platform", "egg_limit": 2, "wingspan_cm": 91,
+      "power": {"timing": "when_activated", "kind": "unmodeled", "params": {}, "text": "あなたは自分の他の鳥の上から卵を 1 個捨ててもよい。そうしたなら、共通在庫から好きな餌を 1 個獲得する。"},
+      "source": "runs/20261114-222138-wingspan/steps/000001/frame_32.png"
+    },
+    {
+      "name": "ウミアイサ", "habitats": ["wetland"],
+      "cost": {"foods": ["fish", "invertebrate"], "wild": 0, "either": false},
+      "points": 3, "nest": "ground", "egg_limit": 4, "wingspan_cm": 78,
+      "power": {"timing": "when_activated", "kind": "unmodeled", "params": {}, "text": "あなたはカードを 2 枚獲得してもよい。そうしたなら、あなたは手番終了時に手札からカードを 1 枚捨てる。"},
+      "source": "runs/20261114-222138-wingspan/steps/000010/frame_03.png"
+    },
+    {
+      "name": "オオクロムクドリモドキ", "habitats": ["forest", "grassland", "wetland"],
+      "cost": {"foods": ["seed"], "wild": 1, "either": false},
+      "points": 3, "nest": "bowl", "egg_limit": 3, "wingspan_cm": 43, "flocking": true,
+      "power": {"timing": "when_activated", "kind": "tuck_from_hand_then_lay", "params": {"lay": 1}, "text": "あなたは自分の手札からカードを 1 枚選び、この鳥の下に差し込んでもよい。そうしたなら、この鳥は卵を 1 個産卵し、この鳥の上に置く。"},
+      "source": "runs/20261114-222138-wingspan/steps/000010/frame_03.png"
+    },
+    {
+      "name": "カッショクペリカン", "habitats": ["wetland"],
+      "cost": {"foods": ["fish", "fish"], "wild": 0, "either": false},
+      "points": 4, "nest": "platform", "egg_limit": 2, "wingspan_cm": 201,
+      "power": {"timing": "when_played", "kind": "gain_supply", "params": {"food": "fish", "count": 3}, "text": "あなたは共通在庫から魚を 3 個獲得する。"},
+      "source": "runs/20261114-223429-wingspan/steps/000006/frame_03.png"
+    },
+    {
+      "name": "ルリノジコ", "habitats": ["forest", "grassland"],
+      "cost": {"foods": ["fruit", "invertebrate", "seed"], "wild": 0, "either": false},
+      "points": 5, "nest": "bowl", "egg_limit": 3, "wingspan_cm": 20,
+      "power": {"timing": "when_activated", "kind": "unmodeled", "params": {}, "text": "あなたは餌箱から虫か果実を 1 個獲得する(餌箱にあるなら)。"},
+      "source": "runs/20261114-225235-wingspan/steps/000003/frame_03.png"
+    },
+    {
+      "name": "ミシシッピートビ", "habitats": ["forest", "grassland"],
+      "cost": {"foods": ["invertebrate", "rodent"], "wild": 0, "either": true},
+      "points": 4, "nest": "platform", "egg_limit": 1, "wingspan_cm": 79, "predator": true,
+      "power": {"timing": "when_activated", "kind": "predator_roll_cache", "params": {"food": "rodent", "count": 1}, "text": "餌箱の外にあるダイスをすべて振る。出目にネズミが 1 つでもあるなら、あなたはネズミを 1 個獲得し、この鳥の上に蓄える。"},
+      "source": "runs/20261114-225235-wingspan/steps/000003/frame_03.png"
+    },
+    {
+      "name": "クロワカモメ", "habitats": ["wetland"],
+      "cost": {"foods": [], "wild": 2, "either": false},
+      "points": 4, "nest": "ground", "egg_limit": 2, "wingspan_cm": 122, "flocking": true,
+      "power": {"timing": "when_activated", "kind": "tuck_from_hand_then_draw", "params": {"draw": 1}, "text": "あなたは自分の手札からカードを 1 枚選び、この鳥の下に差し込んでもよい。そうしたなら、カードを 1 枚獲得する。"},
+      "source": "runs/20261115-101003-wingspan/steps/000004/frame_04.png"
+    },
+    {
+      "name": "エボシガラ", "habitats": ["forest"],
+      "cost": {"foods": ["fruit", "invertebrate", "seed"], "wild": 0, "either": true},
+      "points": 2, "nest": "cavity", "egg_limit": 3, "wingspan_cm": 25,
+      "power": {"timing": "when_played", "kind": "unmodeled", "params": {}, "text": "あなたは森林に鳥をもう 1 枚プレイする。コストは通常どおり支払う。"},
+      "source": "runs/20261115-101003-wingspan/steps/000036/frame_04.png"
+    },
+    {
+      "name": "ソウゲンライチョウ", "habitats": ["grassland"],
+      "cost": {"foods": ["invertebrate", "seed", "seed"], "wild": 0, "either": false},
+      "points": 5, "nest": "ground", "egg_limit": 4, "wingspan_cm": 71,
+      "power": {"timing": "when_played", "kind": "draw_bonus_keep", "params": {"draw": 2, "keep": 1}, "text": "あなたはボーナスの山の上から 2 枚引き、そのうち 1 枚を選んで獲得する。"},
+      "source": "runs/20261115-112147-wingspan/steps/000013/frame_04.png"
+    },
+    {
+      "name": "ハマヒバリ", "habitats": ["grassland"],
+      "cost": {"foods": ["invertebrate", "seed"], "wild": 0, "either": false},
+      "points": 5, "nest": "ground", "egg_limit": 4, "wingspan_cm": 30, "flocking": true,
+      "power": {"timing": "between_turns", "kind": "unmodeled", "params": {}, "text": "他のプレイヤーが草原の鳥をプレイした時、あなたは自分の手札からカードを 1 枚選び、この鳥の下に差し込む。"},
+      "source": "runs/20261209-064936-wingspan/steps/000055/frame_04.png"
+    },
+    {
+      "name": "ナキハクチョウ", "habitats": ["wetland"],
+      "cost": {"foods": ["seed", "seed"], "wild": 1, "either": false},
+      "points": 9, "nest": "ground", "egg_limit": 2, "wingspan_cm": 203,
+      "power": {"timing": "none", "kind": "", "params": {}, "text": ""},
+      "source": "runs/20261209-064936-wingspan/steps/000055/frame_04.png"
     }
   ]
 }
