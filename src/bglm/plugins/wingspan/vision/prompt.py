@@ -131,6 +131,13 @@ _POWER_PROMPTS = frozenset(
 )
 
 
+# 実機で実行する能力の kind と、その能力の決定で出る案内(操作の流れを実画面で確かめた分だけ)
+DEVICE_POWER_PROMPTS: dict[str, PromptKind] = {
+    "gain_feeder_cache": PromptKind.POWER_FEEDER_CACHE,
+    "tuck_from_hand_then_gain": PromptKind.TUCK,
+}
+
+
 def expected_prompts(task: Task) -> frozenset[PromptKind]:
     """追跡している決定(Task)に対して、画面に出てよい案内の種類。
 

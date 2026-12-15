@@ -31,7 +31,7 @@ from bglm.plugins.wingspan.logic.models import (
     Power,
     Timing,
 )
-from bglm.plugins.wingspan.logic.state import Task, TuckTask, WingspanState
+from bglm.plugins.wingspan.logic.state import PowersTask, Task, TuckTask, WingspanState
 
 Effect = Callable[[WingspanState, CardTable, int, Placement, Power], WingspanState]
 DecideEffect = Callable[
@@ -245,6 +245,17 @@ def _pink_effect(s: WingspanState, t: CardTable, q: int, at: Placement, w: Power
 
 
 PINK_KINDS = ("on_opponent_play_habitat_gain_supply", "on_opponent_lay_eggs_lay_on_nest")
+
+
+def pending_power(s: WingspanState, t: CardTable) -> Power | None:
+    """先頭が能力の決定なら、その鳥の能力。"""
+    task = s.queue[0] if s.queue else None
+    if not isinstance(task, PowersTask):
+        return None
+    row = s.players[s.to_move].row(task.habitat)
+    if not 0 <= task.next_index < len(row):
+        return None
+    return t.bird(row[task.next_index].name).power
 
 
 def is_modeled(kind: str) -> bool:

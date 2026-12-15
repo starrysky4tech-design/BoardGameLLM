@@ -7,15 +7,17 @@
 - 札の移動は、1.5 秒のドラッグ(`input swipe`)。実機で確認済み
 - 押してよいのは、自分の手番の全体ボード(案内パネルの有無は問わない)だけ。メニューやダイアログのときは入力しない
 - 対応する手: 行動の選択(餌・産卵・札を引く)、ダイスを取る、卵を置く、札を取る(トレイ・山札)、振り直し、
-  任意の変換をしない(Decline)、能力のスキップ、鳥のプレイ。**それ以外は "unsupported" で止まる**
-  (2 種の目のダイス、複数の生息地の札、札を払う・卵を払う変換、差し込み、初期選択は、実機で位置を測ってから足す)
+  任意の変換をしない(Decline)、能力のスキップ、能力の使用(差し込んで餌を得る、餌箱から得て蓄える)、鳥のプレイ、
+  初期選択。**それ以外は "unsupported" で止まる**(3 生息地の札の選択、札・卵・餌の変換、ほかの能力の使用は、
+  実機で流れを確かめてから足す)
 - 鳥のプレイは、餌の払い方をアプリの既定のままにする(払い方の変更は未対応)。実行後に画面から読み直した餌の数が、
   手の `spend` と違えば、認識(recognizer)が画面の値で追跡を直す
 """
 
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
+from functools import partial
 
 from bglm.core.models import Drag, ExecutionResult, HoldDrag, InputAction, Point
 from bglm.core.protocols import GameIo
@@ -28,6 +30,7 @@ from bglm.plugins.wingspan.logic.models import (
     Habitat,
     Placement,
 )
+from bglm.plugins.wingspan.logic.powers import pending_power
 from bglm.plugins.wingspan.logic.rules import WingspanRules
 from bglm.plugins.wingspan.logic.state import (
     AckConfirm,
@@ -51,14 +54,18 @@ from bglm.plugins.wingspan.logic.state import (
     TakeDeck,
     TakeDie,
     TakeTray,
+    TuckCard,
+    TuckTask,
+    UsePower,
     WingspanState,
 )
-from bglm.plugins.wingspan.vision import layout
+from bglm.plugins.wingspan.vision import layout, power_panel
 from bglm.plugins.wingspan.vision.counters import hud_shift
 from bglm.plugins.wingspan.vision.feeder import read_feeder
 from bglm.plugins.wingspan.vision.hand import card_point
 from bglm.plugins.wingspan.vision.hand_reader import read_hand_names
-from bglm.plugins.wingspan.vision.prompt import PromptKind
+from bglm.plugins.wingspan.vision.mat import Image
+from bglm.plugins.wingspan.vision.prompt import DEVICE_POWER_PROMPTS, PromptKind
 from bglm.plugins.wingspan.vision.recognizer import KNOWN_BONUS_NAMES, WingspanRecognizer
 from bglm.plugins.wingspan.vision.tracker import Tracker
 
@@ -97,11 +104,15 @@ class Step:
     require: frozenset[str] | None = (
         None  # 入力の前に、この中のどれかの画面になるまで待つ(ならなければ止まる)
     )
+    skip_if: Callable[[Image], bool] | None = None  # 画面がこれを満たせば、この入力は要らない
+    needs: Callable[[Image], bool] | None = None  # 画面がこれを満たさなければ、送らずに止まる
 
 
 class UnsupportedError(Exception):
     """この手はまだ実機で位置を測っていない。"""
 
+
+SlotReader = Callable[[Image, Iterable[str]], str]  # 差し込みの枠に置いた札の名前を読む
 
 HandReader = Callable[
     [GameIo, int, list[str]], list[str] | None
@@ -117,6 +128,7 @@ class WingspanExecutor:
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.monotonic,
         hand_reader: HandReader | None = None,
+        slot_reader: SlotReader | None = None,
     ) -> None:
         self._recognizer = recognizer or WingspanRecognizer()
         self._table = table or default_table()
@@ -125,9 +137,12 @@ class WingspanExecutor:
         self._sleep = sleep
         self._clock = clock
         self._hand_reader = hand_reader or self._read_hand
+        self._slot_reader = slot_reader or self._read_slot
+        self._tucked: str | None = None  # 差し込みの枠で実際に読めた札
 
     def execute(self, io: GameIo, state: WingspanState, move: Move) -> ExecutionResult:
         actions: list[InputAction] = []
+        self._tucked = None
         if isinstance(move, PlayBird):
             fixed = self._verify_hand(io, state, move)
             if isinstance(fixed, ExecutionResult):
@@ -156,6 +171,10 @@ class WingspanExecutor:
                 before = self._screen(io) if index == 0 else self._settled(io)
             if step.only_on is not None and before not in step.only_on:
                 continue  # 条件の画面でなければ、この入力は要らない(例: 払い方の要約の確定)
+            if step.skip_if is not None and step.skip_if(io.capture().image):
+                continue
+            if step.needs is not None and not step.needs(io.capture().image):
+                return ExecutionResult(False, f"step_{index}_unmet:{before}", tuple(actions))
             if index == 0 and before in DEFERRING_SCREENS and before not in allowed:
                 # 観測の後に、手番開始のダイアログなどが出た(観測と実行の間の競合)。入力は送らず、観測からやり直す。
                 # 手は実行していないので、追跡の状態は進めない
@@ -177,6 +196,10 @@ class WingspanExecutor:
                 after = self._wait(io, step.expect)
             if after not in step.expect:
                 return ExecutionResult(False, f"step_{index}_failed:{after}", tuple(actions))
+        if isinstance(move, TuckCard) and self._tucked is not None:
+            move = TuckCard(
+                self._tucked
+            )  # 枠で読めた札を差し込んだ(手札の並びが追跡と違うことがある)
         if self._tracker is not None:
             self._tracker.state = self._rules.apply(
                 state, move
@@ -274,6 +297,10 @@ class WingspanExecutor:
                 return [Step(press(*layout.REROLL), pause=3.0)]
             case Decline():
                 return [Step(press(*layout.CONFIRM), pause=2.0)]
+            case UsePower():
+                return self._use_power(io, state)
+            case TuckCard(card=card):
+                return self._tuck_card(state, card)
             case SkipPower():
                 # 確認ダイアログ(スキップ)が出ない案内もある(矢印を押すだけで進む)ので、出たときだけ押す
                 return [
@@ -374,11 +401,79 @@ class WingspanExecutor:
                 return []
         return [Step(press(*layout.CONFIRM), pause=2.0)]
 
+    def _use_power(self, io: GameIo, state: WingspanState) -> list[Step]:
+        power = pending_power(state, self._table)
+        prompt = DEVICE_POWER_PROMPTS.get(power.kind) if power is not None else None
+        if prompt is None:
+            raise UnsupportedError("use_power")
+        screen = f"prompt:{prompt.value}"
+        if prompt is PromptKind.TUCK:
+            # 差し込みは、札を置く操作(TuckCard)が能力を使うことになる。ここでは案内だけを確かめる
+            seen = self._settled(io)
+            if seen != screen:
+                raise UnsupportedError(f"tuck_prompt_missing:{seen}")
+            return []
+        die = power_panel.offered_die(io.capture().image, self._dx)
+        if die is None:
+            raise UnsupportedError("no_offered_die")
+        dx = self._dx
+        checked = partial(power_panel.keep_checked, dx=dx)
+        selected = partial(power_panel.die_selected, dx=dx)
+        asked = frozenset({screen})
+
+        def chosen(image: Image) -> bool:
+            return selected(image) and checked(image)
+
+        # ダイスと「蓄える」は、最初から選ばれていることがある。選ばれていれば押さない(外れるのを避ける)
+        return [
+            Step(press(die.x, die.y), pause=1.5, require=asked, skip_if=selected),
+            Step(self._hud_press(*power_panel.KEEP_BOX), pause=1.0, require=asked, skip_if=checked),
+            Step(press(*layout.CONFIRM), pause=2.0, require=asked, needs=chosen),
+        ]
+
+    def _tuck_card(self, state: WingspanState, card: str) -> list[Step]:
+        """手札の札を斜線の枠へドラッグし、枠の札名が手札の札だと読めたら確定する。"""
+        board = state.players[state.to_move]
+        if not self._can_tuck(state, card):
+            raise UnsupportedError("TuckCard")
+        count = len(board.bonus) + len(board.hand)
+        start = card_point(count, len(board.bonus) + board.hand.index(card))
+
+        def placed(image: Image) -> bool:
+            name = self._slot_reader(image, self._table.birds)
+            if name not in board.hand:
+                return False
+            self._tucked = name
+            return True
+
+        return [
+            Step(drag(start, power_panel.TUCK_SLOT), pause=2.0),
+            Step(press(*layout.CONFIRM), pause=2.0, needs=placed),
+        ]
+
+    @staticmethod
+    def _can_tuck(state: WingspanState, card: str) -> bool:
+        """差し込んで餌を得る能力の、手札にある札。産卵が続く能力は、後の画面を観測していない。"""
+        task = state.queue[0] if state.queue else None
+        return (
+            isinstance(task, TuckTask)
+            and not task.then_lay
+            and card in state.players[state.to_move].hand
+        )
+
+    def _read_slot(self, image: Image, names: Iterable[str]) -> str:
+        return power_panel.read_slot_name(image, self._recognizer.reader(), names)
+
     def supports(self, state: WingspanState, move: Move) -> bool:
         """この手を、実機で実行できるか(位置を測った手か)。思考がこの手だけから選ぶために使う。"""
         match move:
             case PlayBird():
                 return len(self._table.bird(move.card).habitats) <= 2  # 3 択の生息地の選択は未測定
+            case UsePower():
+                power = pending_power(state, self._table)
+                return power is not None and power.kind in DEVICE_POWER_PROMPTS
+            case TuckCard(card=card):
+                return self._can_tuck(state, card)
             case (
                 GainFood()
                 | LayEggs()

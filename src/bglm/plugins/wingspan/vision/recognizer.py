@@ -26,6 +26,7 @@ from bglm.plugins.wingspan.logic.cards import CardTable, default_table
 from bglm.plugins.wingspan.logic.goals import GoalTile
 from bglm.plugins.wingspan.logic.helpers import eggable
 from bglm.plugins.wingspan.logic.models import HABITATS, UNKNOWN_CARD, PlacedBird, PlayerBoard
+from bglm.plugins.wingspan.logic.powers import pending_power
 from bglm.plugins.wingspan.logic.rounds import end_round
 from bglm.plugins.wingspan.logic.state import (
     DrawTask,
@@ -53,7 +54,12 @@ from bglm.plugins.wingspan.vision.hand_reader import read_hand_names
 from bglm.plugins.wingspan.vision.mat import Image, LineReader, SingleLineReader
 from bglm.plugins.wingspan.vision.names import match_name
 from bglm.plugins.wingspan.vision.ocr import japanese_line_reader, japanese_reader
-from bglm.plugins.wingspan.vision.prompt import PromptKind, expected_prompts, read_prompt
+from bglm.plugins.wingspan.vision.prompt import (
+    DEVICE_POWER_PROMPTS,
+    PromptKind,
+    expected_prompts,
+    read_prompt,
+)
 from bglm.plugins.wingspan.vision.screens import ScreenKind, classify, is_toast
 from bglm.plugins.wingspan.vision.tracker import Tracker
 from bglm.plugins.wingspan.vision.tray import draw_screen_tray
@@ -465,7 +471,12 @@ class WingspanRecognizer:
         if previous is None:
             return _unknown(screen, "no_previous_state")
         task = previous.queue[0] if previous.queue else None
-        if task is not None and read.kind in expected_prompts(task):
+        # 能力の決定は右の鳥から順に出る。追跡は自動の能力を先に適用するので、右の鳥の確認が出ている間も、
+        # 先頭は左の鳥の決定のことがある。実機で実行する能力は、その能力の案内だけを決定の案内とする
+        power = pending_power(previous, self._table)
+        own = DEVICE_POWER_PROMPTS.get(power.kind) if power is not None else None
+        expected = frozenset({own}) if own is not None else None
+        if task is not None and read.kind in (expected or expected_prompts(task)):
             return Recognition(UiState(UiKind.PLAYABLE, screen), previous, 1.0)
         free = _FREE_TASKS.get(read.kind)
         if free is not None and read.kind is PromptKind.LAY_EGGS:
@@ -493,7 +504,9 @@ class WingspanRecognizer:
             ack = "skip"
         else:
             return _unknown(screen, f"prompt_mismatch:{read.kind.value}")
-        state = replace(previous, to_move=self._me, ack=ack, queue=())
+        # 実機で実行する能力の決定が残っていれば、確認を閉じた後のために持ち越す
+        queue = previous.queue if own is not None else ()
+        state = replace(previous, to_move=self._me, ack=ack, queue=queue)
         return Recognition(UiState(UiKind.PLAYABLE, screen), state, 1.0)
 
     def _board(
