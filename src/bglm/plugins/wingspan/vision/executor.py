@@ -235,10 +235,9 @@ class WingspanExecutor:
         known = tuple(c for c in actual if c != UNKNOWN_CARD)
         if sorted(known) != sorted(c for c in board.hand if c != UNKNOWN_CARD):
             return ExecutionResult(False, f"hand_mismatch:{actual}")
-        if UNKNOWN_CARD in actual:
-            return ExecutionResult(
-                False, f"hand_unreadable:{actual}"
-            )  # 読めない札があると、位置が確かでない
+        # 読めない札(鳥の表に無い札)があっても、出す札がちょうど 1 枚読めていれば、その位置は確か(他の札は押さない)
+        if UNKNOWN_CARD in actual and actual.count(move.card) != 1:
+            return ExecutionResult(False, f"hand_unreadable:{actual}")
         if actual == board.hand:
             return state
         return state.with_player(state.to_move, replace(board, hand=actual))

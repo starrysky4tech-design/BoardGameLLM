@@ -557,6 +557,32 @@ def test_play_bird_uses_the_actual_hand_order_not_the_tracked_one() -> None:
     assert (drag.start.x, drag.start.y) == card_point(3, 1)  # 追跡の順なら card_point(3, 2) だった
 
 
+def test_play_bird_proceeds_with_unreadable_cards_when_the_played_card_is_read_once() -> None:
+    # 鳥の表に無い札は読めない(?)。出す札がちょうど 1 枚読めていれば、その位置を押す(実機 2026-12-16、手札 10 枚)
+    unknown = "?"
+    mine = board(hand=(unknown, "ミサゴ", unknown), bonus=("草原管理者",), food=(0, 0, 3, 0, 0))
+    move = PlayBird("ミサゴ", W, (0, 0, 1, 0, 0))
+    io = FakeIo()
+    names = ["mat", "prompt:pay_food", "prompt:pay_food", "prompt:pay_food", "prompt:pay_food"]
+    actual = ["草原管理者", unknown, "ミサゴ", unknown]
+    assert executor(names, hand=actual).execute(io, state_with(mine), move).success
+    drag = io.actions[0]
+    assert isinstance(drag, Drag)
+    assert (drag.start.x, drag.start.y) == card_point(4, 2)
+
+
+def test_play_bird_stops_when_the_played_card_cannot_be_found_among_unreadable_cards() -> None:
+    unknown = "?"
+    mine = board(hand=(unknown, "ミサゴ"), bonus=("草原管理者",), food=(0, 0, 3, 0, 0))
+    move = PlayBird("ミサゴ", W, (0, 0, 1, 0, 0))
+    io = FakeIo()
+    result = executor(["mat"], hand=["草原管理者", unknown, unknown]).execute(
+        io, state_with(mine), move
+    )
+    assert not result.success and (result.reason or "").startswith("hand_mismatch")
+    assert io.actions == []
+
+
 def test_play_bird_stops_when_the_hand_does_not_match() -> None:
     state = state_of()
     move = PlayBird("コマツグミ", F, (1, 0, 0, 0, 0))
