@@ -114,8 +114,31 @@ def _fewest_in_habitat_draw(
     return s
 
 
+def _gain_supply_cache(
+    s: WingspanState, t: CardTable, p: int, at: Placement, w: Power
+) -> WingspanState:
+    """共通在庫から取って、そのままこの鳥の上に蓄える(手元の餌にはしない)。"""
+    return add_to_bird(s, p, at, cached=_count(w))
+
+
+def _lay_egg_on_each_nest(
+    s: WingspanState, t: CardTable, p: int, at: Placement, w: Power
+) -> WingspanState:
+    """指定の巣(星の巣はどれにもなる)をもつ自分の各鳥に、卵の上限の範囲で置く。"""
+    wanted = Nest(str(w.param("nest")))
+    for other in s.players[p].placements():
+        if t.bird(s.players[p].bird_at(other).name).nest not in (wanted, Nest.STAR):
+            continue
+        eggs = min(egg_room(s, t, p, other), _count(w))
+        if eggs > 0:
+            s = add_to_bird(s, p, other, eggs=eggs)
+    return s
+
+
 AUTO: dict[str, Effect] = {
     "gain_supply": _gain_supply,
+    "gain_supply_cache": _gain_supply_cache,
+    "lay_egg_on_each_nest": _lay_egg_on_each_nest,
     "all_gain_supply": _all_gain_supply,
     "lay_egg_on_self": _lay_egg_on_self,
     "all_draw_deck": _all_draw_deck,

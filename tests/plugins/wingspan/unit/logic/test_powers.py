@@ -66,6 +66,30 @@ def test_gain_supply_from_the_supply() -> None:
     assert s.players[0].count(Food.FRUIT) == 1 and s.players[1].count(Food.FRUIT) == 0
 
 
+def test_gain_supply_cache_keeps_the_food_on_the_bird() -> None:
+    # カロライナコガラ: 「あなたは共通在庫から種を 1 個獲得し、この鳥の上に蓄える。」
+    for name in ("カロライナコガラ", "ヒガシハイエボシガラ", "ムナジロゴジュウカラ"):
+        s = state_of(board(forest=[PlacedBird(name)]), board())
+        s = run(s, name, F)
+        assert s.players[0].birds()[0].cached == 1, name
+        assert s.players[0].count(Food.SEED) == 0, name  # 手元の餌は増えない
+
+
+def test_lay_egg_on_each_ground_nest_bird() -> None:
+    # ボボリンク: 「あなたの地上の巣をもつ各鳥は卵を1個ずつ産卵し、それぞれの上に置く。」
+    # キョクアジサシ(地上)、ボボリンク(地上)、コマツグミ(おわん型)。上限まで卵がある鳥には置けない
+    full = TABLE.bird("コリンウズラ").egg_limit
+    me = board(
+        forest=[PlacedBird("コマツグミ")],
+        grass=[PlacedBird("コリンウズラ", eggs=full), PlacedBird("ボボリンク")],
+    )
+    other = board(grass=[PlacedBird("ボボリンク")])
+    s = run(state_of(me, other), "ボボリンク", G)
+    assert [b.eggs for b in s.players[0].row(G)] == [full, 1]
+    assert s.players[0].row(F)[0].eggs == 0
+    assert s.players[1].row(G)[0].eggs == 0  # 「あなたの」鳥だけ
+
+
 def test_all_players_gain() -> None:
     # イスカ: 「各プレイヤーは共通在庫から種を 1 個ずつ獲得する。」
     s = state_of(board(forest=[PlacedBird("イスカ")]), board())
@@ -100,6 +124,15 @@ def test_predator_tucks_small_bird_and_discards_large_one() -> None:
     assert small.players[0].birds()[0].tucked == 1 and small.discard == ()
     large = run(state_of(eagle, board(), deck=(FILLER, WARBLER)), "イヌワシ", G)
     assert large.players[0].birds()[0].tucked == 0 and large.discard == (FILLER,)
+
+
+def test_predator_with_a_smaller_limit() -> None:
+    # アレチノスリ: 山札の一番上の翼長が 75cm 未満なら差し込む。76cm(アカハシリュウキュウガモ)は捨て札
+    hawk = board(grass=[PlacedBird("アレチノスリ")])
+    small = run(state_of(hawk, board(), deck=(SMALL,)), "アレチノスリ", G)
+    assert small.players[0].birds()[0].tucked == 1
+    duck = run(state_of(hawk, board(), deck=("アカハシリュウキュウガモ",)), "アレチノスリ", G)
+    assert duck.players[0].birds()[0].tucked == 0 and duck.discard == ("アカハシリュウキュウガモ",)
 
 
 def test_predator_roll_caches_fish_about_as_often_as_dice_say() -> None:

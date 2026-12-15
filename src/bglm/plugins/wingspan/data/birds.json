@@ -271,22 +271,22 @@
       "name": "ドングリキツツキ", "name_en": "Acorn Woodpecker", "habitats": ["forest"],
       "cost": {"foods": ["seed", "seed", "seed"], "wild": 0, "either": false},
       "points": 5, "nest": "cavity", "egg_limit": 4, "wingspan_cm": 46,
-      "power": {"timing": "when_activated", "kind": "unverified", "params": {}, "text": "(能力の文面は未確認。帯の色だけ画像で確認)"},
-      "source": "173b.png"
+      "power": {"timing": "when_activated", "kind": "gain_feeder_cache", "params": {"food": "seed", "count": 1}, "text": "あなたは餌箱から種を 1 個獲得する(餌箱にあるなら)。それをこの鳥の上に蓄えてもよい。"},
+      "source": "datasets/raw/wingspan/feasibility/133_draw.png"
     },
     {
       "name": "ノドジロハリオアマツバメ", "name_en": "White-throated Swift", "habitats": ["forest"],
       "cost": {"foods": ["invertebrate"], "wild": 0, "either": false},
-      "points": 2, "nest": "cavity", "egg_limit": 3, "wingspan_cm": 31,
-      "power": {"timing": "when_activated", "kind": "unverified", "params": {}, "text": "(能力の文面は未確認。帯の色だけ画像で確認)"},
-      "source": "173b.png"
+      "points": 2, "nest": "cavity", "egg_limit": 3, "wingspan_cm": 31, "flocking": true,
+      "power": {"timing": "when_activated", "kind": "tuck_from_hand_then_gain", "params": {"food": "invertebrate", "count": 1}, "text": "あなたは自分の手札から鳥を 1 枚選び、この鳥の下に差し込んでもよい。そうしたなら、共通在庫から虫を 1 個獲得する。"},
+      "source": "datasets/raw/wingspan/feasibility/133_draw.png"
     },
     {
       "name": "アレチノスリ", "name_en": "Ferruginous Hawk", "habitats": ["grassland"],
       "cost": {"foods": ["invertebrate", "rodent"], "wild": 0, "either": false},
-      "points": 5, "nest": "platform", "egg_limit": 2, "wingspan_cm": 130,
-      "power": {"timing": "when_activated", "kind": "unverified", "params": {}, "text": "(能力の文面は未確認。帯の色だけ画像で確認)"},
-      "source": "173b.png"
+      "points": 5, "nest": "platform", "egg_limit": 2, "wingspan_cm": 130, "predator": true,
+      "power": {"timing": "when_activated", "kind": "predator_look_top_deck", "params": {"wingspan_under": 75}, "text": "鳥の山の一番上のカードを確認する。その鳥の翼長が 75cm 未満なら、この鳥の下にその鳥を差し込む。そうでないなら、その鳥を捨て札にする。"},
+      "source": "runs/20261114-223429-wingspan/steps/000006/frame_03.png"
     },
     {
       "name": "クロコンドル", "name_en": "Black Vulture", "habitats": ["forest"],
