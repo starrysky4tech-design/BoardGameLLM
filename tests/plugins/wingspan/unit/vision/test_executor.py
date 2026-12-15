@@ -205,6 +205,17 @@ def test_take_die_does_not_confirm_while_more_dice_remain() -> None:
     assert is_press(io.actions[0], *layout.panel_die(1, 3))  # 最初のネズミ = 上から 1 番目
 
 
+@needs_real
+def test_take_last_die_rerolls_when_more_food_remains() -> None:
+    # 514: 餌箱が 1 個(種)で、2 個取る枠。アプリは自動では振り直さないので、取った後に振り直しを押す(実機 2026-12-15)
+    io = FakeIo(cv2.imread(str(DATA / "514_pick_die_last_die.png")))
+    state = state_of(queue=(GainFoodTask(2),), feeder=("seed",))
+    result = executor(["prompt:pick_die"]).execute(io, state, TakeDie(0, Food.SEED))
+    assert result.success and len(io.actions) == 2
+    assert is_press(io.actions[0], *layout.panel_die(0, 1))
+    assert is_press(io.actions[1], *layout.REROLL)  # 確定ではない
+
+
 def test_panel_die_positions_split_the_panel_width_by_count() -> None:
     # 実測(RESULT.md §13): 1 個 1775、2 個 1665 / 1897(間隔 232)、5 個 1591 / 1684 / 1775 / 1868 / 1961(間隔 92)
     assert layout.panel_die(0, 1) == (1777, 980)

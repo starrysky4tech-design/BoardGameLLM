@@ -344,3 +344,5 @@ def test_draw_spread_visible_on_real_screens() -> None:
         pytest.skip("実画面が無い(Git 管理外)")
     assert draw_spread_visible(shown)
     assert not draw_spread_visible(hidden)
+    power = cv2.imread(str(DATA / "513_draw_deck_power_prompt.png"))  # 能力の案内(札は出ない)
+    assert power is not None and not draw_spread_visible(power)

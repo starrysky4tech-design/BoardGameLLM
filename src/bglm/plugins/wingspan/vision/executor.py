@@ -293,8 +293,7 @@ class WingspanExecutor:
                 steps = [Step(press(layout.DRAW_TRAY_X[i], layout.DRAW_Y), pause=1.0)]
                 return steps + self._confirm_draw(state)
             case TakeDeck():
-                self._require_draw_spread(io)
-                steps = [Step(press(*layout.DRAW_DECK), pause=DECK_ANIMATION_SEC)]
+                steps = self._deck_press(io)
                 return steps + self._confirm_draw(state)
             case Reroll():
                 return [Step(press(*layout.REROLL), pause=3.0)]
@@ -369,6 +368,10 @@ class WingspanExecutor:
             steps.append(Step(self._hud_press(*choice), pause=1.5))
         task = state.queue[0] if state.queue else None
         board = state.players[state.to_move]
+        # 餌箱の最後の 1 個を取って、まだ取る餌が残るときは、アプリは自動では振り直さない。振り直しを押す(実機 2026-12-15)。
+        # 出る目はアプリの乱数。次の読み取りで、画面の目に置き換わる
+        if len(dice) == 1 and isinstance(task, GainFoodTask) and task.remaining > 1:
+            steps.append(Step(press(*layout.REROLL), pause=3.0))
         # 最後の 1 個を取ったら確定。ただし、札を捨てて餌を足せるとき(変換)は、変換の決定(Decline)が確定を担う
         if (
             isinstance(task, GainFoodTask)
@@ -392,6 +395,18 @@ class WingspanExecutor:
         ):
             steps.append(Step(press(*layout.CONFIRM), pause=2.0))
         return steps
+
+    def _deck_press(self, io: GameIo) -> list[Step]:
+        """山札を押す。大きい札が出ない案内でも、能力の案内(「全てのプレイヤーは山札から引く」)は、確定だけで引ける。
+
+        札を選ぶ案内(prompt:pick_card)で出ていなければ、押さずに止める。
+        """
+        image = io.capture().image
+        if draw_spread_visible(image):
+            return [Step(press(*layout.DRAW_DECK), pause=DECK_ANIMATION_SEC)]
+        if self._screen(io) == "prompt:draw_deck":
+            return []
+        raise UnsupportedError("draw_spread_hidden")
 
     @staticmethod
     def _require_draw_spread(io: GameIo) -> None:
