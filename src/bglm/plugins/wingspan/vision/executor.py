@@ -67,7 +67,11 @@ from bglm.plugins.wingspan.vision.hand_reader import read_hand_names
 from bglm.plugins.wingspan.vision.mat import Image
 from bglm.plugins.wingspan.vision.prompt import DEVICE_POWER_PROMPTS, PromptKind
 from bglm.plugins.wingspan.vision.recognizer import KNOWN_BONUS_NAMES, WingspanRecognizer
-from bglm.plugins.wingspan.vision.screens import bonus_cards_visible, draw_spread_visible
+from bglm.plugins.wingspan.vision.screens import (
+    bonus_cards_visible,
+    draw_deck_visible,
+    draw_spread_visible,
+)
 from bglm.plugins.wingspan.vision.tracker import Tracker
 
 PRESS_HOLD_MS = 250
@@ -422,7 +426,7 @@ class WingspanExecutor:
         札を選ぶ案内(prompt:pick_card)で出ていなければ、押さずに止める。
         """
         image = io.capture().image
-        if draw_spread_visible(image):
+        if draw_deck_visible(image):
             return [Step(press(*layout.DRAW_DECK), pause=DECK_ANIMATION_SEC)]
         if self._screen(io) == "prompt:draw_deck":
             return []

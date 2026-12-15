@@ -82,6 +82,15 @@ def draw_spread_visible(image: Image) -> bool:
     return _leather_fraction(image, DRAW_SPREAD) < DRAW_SPREAD_LEATHER_MAX
 
 
+DRAW_DECK_RECT = (500, 200, 760, 700)  # 札を引く画面の山札(左の大きい札)
+DRAW_DECK_LEATHER_MAX = 0.15  # 山札が出ていれば約 0.006、盤のままなら 0.35〜0.7(実機 2026-12-16)
+
+
+def draw_deck_visible(image: Image) -> bool:
+    """札を引く画面の、山札の大きい札が出ているか(トレイの 3 枚が出ない「山札だけ」の案内でも出る)。"""
+    return _leather_fraction(image, DRAW_DECK_RECT) < DRAW_DECK_LEATHER_MAX
+
+
 BONUS_CARD_RECTS = (
     (960, 330, 1140, 700),
     (1290, 330, 1470, 700),

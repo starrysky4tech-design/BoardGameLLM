@@ -238,6 +238,22 @@ def test_normal_draw_screen_is_not_a_bonus_pick() -> None:
     assert bonus_cards_visible(cv2.imread(str(DATA / "510_draw_spread_hidden.png")))
 
 
+@needs_real
+def test_deck_only_prompt_presses_the_deck_then_confirms() -> None:
+    # 516: 「1 枚の札を山札から引く」(トレイは出ない)。山札は出ているので押す(実機 2026-12-16)
+    io = FakeIo(cv2.imread(str(DATA / "516_draw_deck_only.png")))
+    result = executor(["prompt:draw_deck"]).execute(io, state_of(queue=(DrawTask(1),)), TakeDeck())
+    assert result.success and is_press(io.actions[0], *layout.DRAW_DECK)
+
+
+@needs_real
+def test_power_prompt_that_draws_for_everyone_only_confirms() -> None:
+    # 513: 「全てのプレイヤーは山札から 1 枚を引く」(山札も出ない)。押さずに確定だけ
+    io = FakeIo(cv2.imread(str(DATA / "513_draw_deck_power_prompt.png")))
+    result = executor(["prompt:draw_deck"]).execute(io, state_of(queue=(DrawTask(1),)), TakeDeck())
+    assert result.success and len(io.actions) == 1 and is_press(io.actions[0], *layout.CONFIRM)
+
+
 def test_panel_die_positions_split_the_panel_width_by_count() -> None:
     # 実測(RESULT.md §13): 1 個 1775、2 個 1665 / 1897(間隔 232)、5 個 1591 / 1684 / 1775 / 1868 / 1961(間隔 92)
     assert layout.panel_die(0, 1) == (1777, 980)
