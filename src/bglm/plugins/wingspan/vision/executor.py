@@ -67,7 +67,7 @@ from bglm.plugins.wingspan.vision.hand_reader import read_hand_names
 from bglm.plugins.wingspan.vision.mat import Image
 from bglm.plugins.wingspan.vision.prompt import DEVICE_POWER_PROMPTS, PromptKind
 from bglm.plugins.wingspan.vision.recognizer import KNOWN_BONUS_NAMES, WingspanRecognizer
-from bglm.plugins.wingspan.vision.screens import draw_spread_visible
+from bglm.plugins.wingspan.vision.screens import bonus_cards_visible, draw_spread_visible
 from bglm.plugins.wingspan.vision.tracker import Tracker
 
 PRESS_HOLD_MS = 250
@@ -289,10 +289,16 @@ class WingspanExecutor:
             case LayEgg(at=at):
                 return self._lay_egg(state, at)
             case TakeTray(index=i):
+                bonus = self._bonus_pick(io)
+                if bonus is not None:
+                    return bonus
                 self._require_draw_spread(io)
                 steps = [Step(press(layout.DRAW_TRAY_X[i], layout.DRAW_Y), pause=1.0)]
                 return steps + self._confirm_draw(state)
             case TakeDeck():
+                bonus = self._bonus_pick(io)
+                if bonus is not None:
+                    return bonus
                 steps = self._deck_press(io)
                 return steps + self._confirm_draw(state)
             case Reroll():
@@ -395,6 +401,20 @@ class WingspanExecutor:
         ):
             steps.append(Step(press(*layout.CONFIRM), pause=2.0))
         return steps
+
+    @staticmethod
+    def _bonus_pick(io: GameIo) -> list[Step] | None:
+        """能力で「ボーナスカードを選んでください」(2 枚から 1 枚。アメリカトキコウなど)が出ていれば、左の札を選んで確定する。
+
+        札を引く画面の大きい札とは別の画面で、押す場所が違う(実機 2026-12-15)。札の中身は読まず、左を選ぶ。
+        """
+        image = io.capture().image
+        if draw_spread_visible(image) or not bonus_cards_visible(image):
+            return None
+        return [
+            Step(press(*layout.BONUS_PICK), pause=1.5),
+            Step(press(*layout.CONFIRM), pause=2.0),
+        ]
 
     def _deck_press(self, io: GameIo) -> list[Step]:
         """山札を押す。大きい札が出ない案内でも、能力の案内(「全てのプレイヤーは山札から引く」)は、確定だけで引ける。

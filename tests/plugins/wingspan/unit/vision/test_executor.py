@@ -20,6 +20,7 @@ from bglm.plugins.wingspan.logic.state import (
     AckConfirm,
     Decline,
     DrawCards,
+    DrawTask,
     GainFood,
     GainFoodTask,
     LayEgg,
@@ -214,6 +215,27 @@ def test_take_last_die_rerolls_when_more_food_remains() -> None:
     assert result.success and len(io.actions) == 2
     assert is_press(io.actions[0], *layout.panel_die(0, 1))
     assert is_press(io.actions[1], *layout.REROLL)  # 確定ではない
+
+
+@needs_real
+@pytest.mark.parametrize("move", [TakeDeck(), TakeTray(0)])
+def test_bonus_pick_prompt_selects_the_left_card_and_confirms(move) -> None:  # type: ignore[no-untyped-def]
+    # 515: 能力で「ボーナスカードを選んでください」。大きい札は出ない。左のボーナスカードを押して確定する(実機 2026-12-15)
+    io = FakeIo(cv2.imread(str(DATA / "515_bonus_pick.png")))
+    result = executor(["prompt:pick_card"]).execute(io, state_of(queue=(DrawTask(1),)), move)
+    assert result.success and len(io.actions) == 2
+    assert is_press(io.actions[0], *layout.BONUS_PICK)
+    assert is_press(io.actions[1], *layout.CONFIRM)
+
+
+@needs_real
+def test_normal_draw_screen_is_not_a_bonus_pick() -> None:
+    from bglm.plugins.wingspan.vision.screens import bonus_cards_visible
+
+    assert not bonus_cards_visible(cv2.imread(str(DATA / "511_draw_spread.png")))
+    assert not bonus_cards_visible(cv2.imread(str(DATA / "513_draw_deck_power_prompt.png")))
+    assert bonus_cards_visible(cv2.imread(str(DATA / "515_bonus_pick.png")))
+    assert bonus_cards_visible(cv2.imread(str(DATA / "510_draw_spread_hidden.png")))
 
 
 def test_panel_die_positions_split_the_panel_width_by_count() -> None:

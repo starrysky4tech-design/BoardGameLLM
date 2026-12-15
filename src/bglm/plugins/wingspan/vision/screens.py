@@ -82,6 +82,18 @@ def draw_spread_visible(image: Image) -> bool:
     return _leather_fraction(image, DRAW_SPREAD) < DRAW_SPREAD_LEATHER_MAX
 
 
+BONUS_CARD_RECTS = (
+    (960, 330, 1140, 700),
+    (1290, 330, 1470, 700),
+)  # 能力で選ぶボーナスカード 2 枚(左と右)
+BONUS_CARD_PAPER_MIN = 0.7  # 実機: 出ていれば 0.86〜0.92、出ていなければ 0.01(2026-12-15)
+
+
+def bonus_cards_visible(image: Image) -> bool:
+    """「ボーナスカードを選んでください」の 2 枚(盤の上に、目的の説明のように並ぶ)が出ているか。"""
+    return all(paper_fraction(image, r) >= BONUS_CARD_PAPER_MIN for r in BONUS_CARD_RECTS)
+
+
 DIAMOND_SHIFT = (
     60  # 画面の描画が左右にずれても見つける範囲(実機: 新しい対局で 141 → 97 と、左へ約 44px ずれた)
 )
