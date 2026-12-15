@@ -19,15 +19,21 @@ from bglm.toolkit.matching import Match, best_match
 PORTRAIT_SCALES = (1.0, 1.05, 1.1, 1.15, 1.2, 1.25, 1.3)
 LARGE_SCALE_MIN = 1.1  # この倍率以上で合う丸は、手番の大きい丸
 PORTRAIT_MIN = 0.7
-ICON_MIN = 0.8
+# 略奪品の絵がある点数と、この点数に満たなければ無い点数。間は読めない。手番の丸が拡大・縮小する
+# 途中で撮れた画面は、絵の点数が下がる(記録では、財布はある画面が 0.75 以上、無い画面が 0.55 以下、
+# 宝石はある画面が 0.85 以上、無い画面が 0.75 以下)
+ICON_MIN = {"purse": 0.72, "gem": 0.8}
+ICON_ABSENT = {"purse": 0.65, "gem": 0.8}
 SIGN_MIN = 0.7  # 「x」と「$」の字
 SIGN_SCALES = (0.9, 0.95, 1.0, 1.05)
-ICON_SCALES = (0.95, 1.0, 1.05)
+ICON_SCALES = tuple(0.9 + 0.025 * i for i in range(11))  # 0.9〜1.15
 # 絵の見本の左上から、数字を探す窓の左上までの距離。宝石の見本は背景を含まない中心部だけ
-DIGIT_OFFSET = {"purse": (22, 14), "gem": (14, 2)}  # 手番でない丸の絵は、手番の丸より約 5% 小さい
+# 手番でない丸の絵は、手番の丸より約 5% 小さい。絵の全体の見本「gem」は、中心部の見本より左上が外側
+DIGIT_OFFSET = {"purse": (22, 14), "gem": (23, 15), "gem-small": (14, 2)}
 START_HUE = (138, 168)  # スタートプレイヤーの印の洋紅色
 START_SATURATION_MIN = 90
 START_VALUE_MIN = 200
+START_VALUE_BRIGHT = 235  # ベルの丸の紫とつながるときは、明るい画素だけで探し直す
 START_SIZE = (40, 62)
 START_SHAPE = 32  # 矢印の形をそろえる大きさ
 START_MIN = 0.6
@@ -157,21 +163,23 @@ def _bullets(image: NDArray[np.uint8], center: int) -> int | None:
 
 
 def _loot(image: NDArray[np.uint8], center: int, kind: str) -> int | None:
-    """絵が無ければ 0、絵があって数が読めなければ None。"""
+    """絵が無ければ 0、絵があるか決められないか、数が読めなければ None。"""
     x0, y0 = center - 110, 195
     region = gray(crop(image, (x0, y0, center + 120, 345)))
-    icon = max(
+    found, icon = max(
         (
-            _find(region, template, scale)
+            (name, _find(region, template, scale))
             for name, template in load_group("loot_icons").items()
             if kind_of(name) == kind
             for scale in ICON_SCALES
         ),
-        key=lambda match: match.score,
+        key=lambda item: item[1].score,
     )
-    if icon.score < ICON_MIN:
+    if icon.score < ICON_ABSENT[kind]:
         return 0
-    dx, dy = DIGIT_OFFSET[kind]
+    if icon.score < ICON_MIN[kind]:
+        return None
+    dx, dy = DIGIT_OFFSET.get(found, DIGIT_OFFSET[kind])
     left, top = x0 + icon.x + dx, y0 + icon.y + dy
     window = (left, top, left + 40, top + 48)
     return _number(glyphs(image, window, LOOT_DIGIT_HEIGHT, cut_right=False))
@@ -190,6 +198,12 @@ def _money(image: NDArray[np.uint8], center: int) -> int | None:
 
 def start_markers(image: NDArray[np.uint8], offset: int) -> list[Box]:
     """スタートプレイヤーの印(洋紅色の六角形)。画面の座標で、左から順。"""
+    return _magenta_boxes(image, offset, START_VALUE_MIN) or _magenta_boxes(
+        image, offset, START_VALUE_BRIGHT
+    )
+
+
+def _magenta_boxes(image: NDArray[np.uint8], offset: int, value_min: int) -> list[Box]:
     left, top, right, bottom = layout.shifted(layout.START_BOX, offset)
     hsv = cv2.cvtColor(image[top:bottom, left:right], cv2.COLOR_BGR2HSV)
     hue, saturation, value = hsv[..., 0], hsv[..., 1], hsv[..., 2]
@@ -197,7 +211,7 @@ def start_markers(image: NDArray[np.uint8], offset: int) -> list[Box]:
         (hue >= START_HUE[0])
         & (hue <= START_HUE[1])
         & (saturation >= START_SATURATION_MIN)
-        & (value >= START_VALUE_MIN)
+        & (value >= value_min)
     ).astype(np.uint8)
     closed = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))
     count, _, stats, _ = cv2.connectedComponentsWithStats(closed)

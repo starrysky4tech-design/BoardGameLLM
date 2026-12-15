@@ -29,6 +29,9 @@ CASES = [
     ("p0_141_r2_exec1", "punch", "django"),
     ("p0_144_roof_move", "move", "django"),
     ("p0_158_r3_rob", "rob", "django"),
+    # 左へ大きく(下へも)ずれて表示されたカード。読めず、候補が上限を超えて停止した(実機 20261215)
+    ("g13_card_shifted_left", "punch", "django"),
+    ("g_card_shifted_belle", "marshal", "belle"),
 ]
 
 

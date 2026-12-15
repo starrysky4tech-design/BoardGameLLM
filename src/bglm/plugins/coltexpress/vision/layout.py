@@ -4,6 +4,7 @@
 列車はカメラが動くので、ここには持たない。
 """
 
+import cv2
 import numpy as np
 from numpy.typing import NDArray
 
@@ -47,7 +48,8 @@ BLACK_MAX = 12  # この明るさ以下の列は余白
 
 def content_offset(image: NDArray[np.uint8]) -> int | None:
     """この画像の、基準の座標からの横のずれ。左端が既知の位置に無ければ None。"""
-    lit = np.flatnonzero(image.max(axis=(0, 2)) > BLACK_MAX)
+    # 列ごとの最大値。numpy の max(axis=(0, 2)) は数倍遅く、1 回の認識で何度も呼ぶ
+    lit = np.flatnonzero(cv2.reduce(image, 0, cv2.REDUCE_MAX).max(axis=2) > BLACK_MAX)
     if lit.size == 0:
         return None
     left = int(lit[0])

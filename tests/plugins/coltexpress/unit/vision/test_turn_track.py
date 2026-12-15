@@ -6,8 +6,15 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from bglm.plugins.coltexpress.logic.models import Phase
-from bglm.plugins.coltexpress.vision.turn_track import Banner, read_banner, read_turn_track
+from bglm.plugins.coltexpress.logic.models import Phase, Turn
+from bglm.plugins.coltexpress.vision import layout
+from bglm.plugins.coltexpress.vision.templates import load_group
+from bglm.plugins.coltexpress.vision.turn_track import (
+    Banner,
+    _identify,
+    read_banner,
+    read_turn_track,
+)
 from bglm.toolkit.images import load_image
 
 RECORDED = Path("datasets/raw/coltexpress/feasibility")
@@ -72,3 +79,71 @@ def test_blank_screen_reads_nothing() -> None:
 def test_loot_count_over_the_round_number_keeps_the_phase() -> None:
     # 寄った視点で、床の略奪品の数字がラウンドの数字に重なる(実機 20261212)。フェイズだけは読める
     assert read_banner(_load("c5_tunnel_rob_choice")) == Banner(None, EXEC)
+
+
+def _phase_screen(background: bool) -> NDArray[np.uint8]:
+    """「実行」の文字だけを描いた画面。background なら、文字の後ろに白い帯を重ねる。"""
+    image = np.zeros((1080, 2432, 3), dtype=np.uint8)
+    image[:, layout.BASE_LEFT] = 100  # 画面の左端
+    x0, y0, _, _ = layout.BANNER_PHASE_BOX
+    text = load_group("banner_phase")["execution"]
+    height, width = text.shape
+    image[y0 : y0 + height, x0 : x0 + width][text > 0] = 255
+    if background:
+        image[y0 + height - 8 : y0 + height + 4, x0 - 8 : x0 + width + 8] = 255
+        image[y0 - 8 : y0 + 6, x0 - 8 : x0 + 30] = 255
+    return image
+
+
+@pytest.mark.parametrize("background", [False, True])
+def test_white_behind_the_phase_text_keeps_the_phase(background: bool) -> None:
+    # 文字の後ろに車内の白い部分が来ると、帯が読めず、自分の番を待ち続けた(実機 20261213)
+    assert read_banner(_phase_screen(background)) == Banner(None, EXEC)
+
+
+def test_white_area_is_not_a_banner() -> None:
+    image = _phase_screen(background=False)
+    x0, y0, x1, y1 = layout.BANNER_PHASE_BOX
+    image[y0 - 8 : y1 + 8, x0 - 8 : x1 + 8] = 255
+
+    assert read_banner(image) is None
+
+
+def test_recorded_white_behind_the_banner() -> None:
+    assert read_banner(_load("g9_white_behind_banner")) == Banner(3, EXEC)
+
+
+def _event_side(name: str | None) -> NDArray[np.uint8]:
+    """枠の右側の画像。name のイベントの絵を純黒で描く。"""
+    side = np.full((140, 200), 128, dtype=np.uint8)
+    if name is not None:
+        mask = load_group("events")[name]
+        side[10 : 10 + mask.shape[0], 10 : 10 + mask.shape[1]][mask > 0] = 0
+    return np.dstack([side] * 3)
+
+
+N, R = Turn.NORMAL, Turn.REVERSE
+
+
+@pytest.mark.parametrize(
+    ("slots", "event", "expected"),
+    [
+        ((N, N, None, R), "angry_marshal", "angry_marshal"),  # トンネルの絵が欠けた(実機)
+        ((N, None, None, R), "angry_marshal", None),  # 空白が 2 か所
+        ((None, N, Turn.TUNNEL, R), "angry_marshal", None),  # 空白の位置がトンネルではない
+        ((N, None, Turn.DOUBLE), None, None),  # イベントの絵が無いと決められない
+    ],
+)
+def test_blank_tunnel_box(
+    slots: tuple[Turn | None, ...], event: str | None, expected: str | None
+) -> None:
+    card = _identify(slots, _event_side(event))
+
+    assert (None if card is None else card.id) == expected
+
+
+def test_recorded_blank_tunnel_box() -> None:
+    track = read_turn_track(_load("g10_blank_tunnel_box"))
+
+    assert track is not None
+    assert (track.card.id, track.current) == ("angry_marshal", 0)

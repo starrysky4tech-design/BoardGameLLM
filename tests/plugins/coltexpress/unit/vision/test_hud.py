@@ -61,3 +61,21 @@ def test_unreadable_faces_read_nothing() -> None:
 
     assert read_hud(image) is None
     assert read_hud(np.zeros((1080, 2432, 3), dtype=np.uint8)) is None
+
+
+def test_start_marker_on_belle_in_the_first_slot() -> None:
+    # 印の洋紅色がベルの丸の紫とつながり、盤が作れなかった(実機 20261214)
+    hud = read_hud(_load("g11_belle_starts"))
+
+    assert hud is not None
+    assert (hud.start_slot, hud.reverse) == (0, False)
+
+
+@pytest.mark.parametrize("name", ["g13_purse_shrinking", "g13_purse_large"])
+def test_loot_on_a_panel_that_is_changing_size(name: str) -> None:
+    # ゴーストの財布 2 を 0 と読み、正しい追跡の候補が捨てられた(実機 20261215)
+    hud = read_hud(_load(name))
+
+    assert hud is not None
+    ghost = hud.panels[0]
+    assert (ghost.character, ghost.purses, ghost.gems) == ("ghost", 2, 1)

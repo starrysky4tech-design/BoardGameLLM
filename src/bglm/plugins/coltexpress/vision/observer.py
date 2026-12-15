@@ -187,6 +187,10 @@ class ColtRecognizer:
         return _result(UiKind.PLAYABLE, screen, state, reading.confidence)
 
     def _end_planning(self) -> None:
+        # 実行フェイズの画面のたびに呼ぶ。進める候補が無ければ作り直さない(数千件で数秒かかり、
+        # その間に相手の行動を撮り逃す)
+        if not any(node.state.phase is Phase.PLANNING for node in self._memo.nodes):
+            return
         found: dict[Node, None] = {}
         for node in self._memo.nodes:
             state = node.state
@@ -332,7 +336,13 @@ class ColtRecognizer:
                 return _stop(screen, "配り直し後の手札かターン表示を読めない")
             return _result(UiKind.WAITING, screen)
         self._unreadable = 0
-        reached = tracking.reach(self._rules, self._memo.nodes)
+        # 弾はラウンドの間は減る一方なので、画面より少ない候補は途中で捨てられる
+        reached = tracking.reach(
+            self._rules,
+            self._memo.nodes,
+            bullets=tracking.bullets_of(sight.players),
+            board_only=True,
+        )
         if reached is None:
             return _stop(screen, "追跡の候補が多すぎる")
         dealing = [

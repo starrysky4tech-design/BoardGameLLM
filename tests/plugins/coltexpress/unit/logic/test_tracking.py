@@ -177,3 +177,15 @@ def test_my_draw_turn_shows_only_my_circle() -> None:
     # 解決中のカードが読めているときは、自分の丸でも持ち主と違えば合わない
     assert not tracking.matches(node, Sight(active="django", card=(Card.MOVE, "doc")))
     assert tracking.matches(node, Sight(active="doc", card=(Card.MOVE, "doc")))
+
+
+def test_board_only_merges_the_candidates_that_differ_only_in_the_resolved_card() -> None:
+    # 配り直しへの展開は、直前に解決したカードを区別すると上限を超えた(実機 20261215)
+    after = _start()
+    nodes = [Node(after), Node(after, ((0, Card.MOVE),))]
+
+    apart = tracking.reach(RULES, nodes)
+    merged = tracking.reach(RULES, nodes, board_only=True)
+
+    assert apart is not None and merged is not None
+    assert (len(apart), len(merged)) == (2, 1)

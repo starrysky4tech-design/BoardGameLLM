@@ -7,7 +7,13 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from bglm.plugins.coltexpress.vision.tokens import Board, Floor, read_board, read_frame_cars
+from bglm.plugins.coltexpress.vision.tokens import (
+    Board,
+    Floor,
+    read_board,
+    read_car,
+    read_frame_cars,
+)
 from bglm.plugins.coltexpress.vision.train_view import find_train
 
 RAW = Path("datasets/raw/coltexpress/feasibility")
@@ -113,3 +119,16 @@ def test_one_stray_thin_band_does_not_make_a_zoomed_in_view_zoomed_out() -> None
     train = find_train(load("c5_zoomed_with_stray_band"), CARS)
 
     assert train is not None and train.zoom == pytest.approx(1.476)
+
+
+def test_a_cut_roof_band_does_not_make_a_normal_view_zoomed_out() -> None:
+    # 欠けた帯が引いた画面の幅と合い、人も床の物も「無い」と読んで追跡が止まった(実機 20261215)
+    train = find_train(load("g13_cut_roof_band"), CARS)
+
+    assert train is not None and train.zoom == 1.0
+    contents = [read_car(train.view, car, train.dy) for car in train.cars if car.whole]
+    assert [sorted(c.bandits) for c in contents] == [
+        [],
+        [("belle", True), ("django", False), ("tuco", False)],
+        [("ghost", True)],
+    ]

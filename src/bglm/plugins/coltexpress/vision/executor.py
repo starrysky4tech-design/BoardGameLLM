@@ -172,6 +172,10 @@ class ColtExecutor:
             return _fail(f"合法な選択肢にない手: {move}")
         markers = read_markers(image)
         if len(markers) != len(legal):
+            # 印は点滅する。数が合わないときは、何も送らずに撮り直す
+            image, _ = self._settle(io, lambda img: len(read_markers(img)) == len(legal))
+            markers = read_markers(image)
+        if len(markers) != len(legal):
             return _fail(f"選択の印の数 {len(markers)} が合法な選択肢 {len(legal)} と違う")
         chosen = pick_marker(state, legal, move, markers)
         if isinstance(chosen, str):

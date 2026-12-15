@@ -13,3 +13,6 @@ confidence_threshold = 0.5
 think_budget_sec = 3.0
 # 相手の行動は数秒で次へ進むので、取りこぼさない間隔で見る(認識の中でも 0.7 秒あけて 2 回撮る)
 wait_poll_sec = 0.3
+# 待った時間は wait_poll_sec の合計で数える(読み取りの時間は入らない)。
+# 待ちの画面の読み取りは 1 回約 2 秒なので、40 秒ぶんは実時間で約 5 分
+wait_limit_sec = 40.0

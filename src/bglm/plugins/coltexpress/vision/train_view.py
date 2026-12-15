@@ -80,16 +80,18 @@ def _runs(line: NDArray[np.bool_]) -> list[tuple[int, int]]:
 def _zoom(grey: NDArray[np.bool_]) -> float:
     """帯の幅の本数で、倍率を決める。他の物が 1 行だけ同じ幅に見えることがあるので、多い方を取る。
 
-    描画領域の端で切れた帯は、幅が偶然に決まるので数えない。
+    描画領域の端で切れた帯は、幅が偶然に決まるので数えない。通常の画面の帯も、手前の物に欠けると
+    寄った・引いた画面の幅と偶然に合うので、通常の画面にしか無い幅(294)の方が多ければ通常とする。
     """
-    near, far = 0, 0
+    near, far, normal = 0, 0, 0
     for y in SEARCH_ROWS:
         for a, b in _runs(grey[y]):
             if a <= CONTENT[0] or b >= CONTENT[1]:
                 continue
             near += abs(b - a - ZOOM_ONLY_FLAT) <= FLAT_TOLERANCE
             far += abs(b - a - ZOOM_OUT_ONLY_FLAT) <= FLAT_TOLERANCE
-    if max(near, far) == 0:
+            normal += abs(b - a - ROOF_FLAT) <= FLAT_TOLERANCE
+    if normal >= max(near, far):
         return 1.0
     return ZOOM if near >= far else ZOOM_OUT
 

@@ -7,7 +7,8 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from bglm.core.models import Drag, Frame, InputAction, Tap
+from bglm.core.models import Drag, Frame, InputAction, Point, Tap
+from bglm.plugins.coltexpress.logic import actions
 from bglm.plugins.coltexpress.logic.data import round_cards
 from bglm.plugins.coltexpress.logic.models import (
     Acknowledge,
@@ -224,3 +225,24 @@ def test_unknown_loot_marker_is_not_guessed() -> None:
     assert isinstance(pick_marker(state, two, two[0], (markers[0], _marker(None, 200))), str)
     jewel = Rob(LootKind.JEWEL)  # 見本のある印は、読めない印で代用しない
     assert isinstance(pick_marker(state, [jewel], jewel, markers), str)
+
+
+def test_choice_retakes_the_screen_while_a_marker_is_blinking(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # 点滅で片方の矢印が読めない瞬間に当たると、止まっていた(実機 20261214)
+    left = _marker(MarkerKind.SHOOT, 900, "cheyenne")
+    other = _marker(MarkerKind.SHOOT, 1500)
+    state = choosing(_state(Phase.EXECUTION), Stage.FIRE, actor=3)
+    legal = actions.options(state, state.pending)  # type: ignore[arg-type]
+    assert len(legal) == 2
+    # 最初、撮り直しの確認、読み直し、押した後
+    reads = iter([(left,), (left, other), (left, other), (other,)])
+    monkeypatch.setattr(executor_module, "read_markers", lambda _image: next(reads))
+    io = _Io(["p0_128_exec1", "p0_128_exec1", "p0_129_after_shot"])
+
+    result = _executor().execute(io, state, Shoot(2))
+
+    assert result.success, result.reason
+    (tap,) = io.sent
+    assert tap == Tap(Point(900, 500))

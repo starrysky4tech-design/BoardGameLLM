@@ -16,10 +16,12 @@ from bglm.plugins.coltexpress.vision import layout
 from bglm.plugins.coltexpress.vision.prompts import TARGET_HUES
 from bglm.plugins.coltexpress.vision.templates import kind_of, load_group
 from bglm.toolkit.images import Box, crop, gray
-from bglm.toolkit.matching import match_score
+from bglm.toolkit.matching import best_match, match_score
 
 ICON_MIN = 0.85
 ICON_MARGIN = 6
+SHIFT_MAX = 64  # カードが左へずれて表示されることがある量(記録では 44 と 56 画素)
+DROP_MARGIN = 18  # 縦にずれる量(記録では下へ 12 画素)
 FRAME_BOX: Box = (404, 200, 410, 380)  # 解決中のカードの左の枠(帯)
 SEATS_DARK_VALUE_MAX = 90  # 黒い枠(ジャンゴ)
 VIVID_SATURATION_MIN = 85  # 持ち主の色とみなす彩度の下限
@@ -49,18 +51,31 @@ def read_active_card(image: NDArray[np.uint8]) -> ActiveCard | None:
     offset = layout.content_offset(image)
     if offset is None:
         return None
-    sides: dict[str, dict[str, float]] = {"left": {}, "right": {}}
-    for side, box in (("left", layout.ACTIVE_ICON_LEFT), ("right", layout.ACTIVE_ICON_RIGHT)):
-        x0, y0, x1, y1 = layout.shifted(box, offset)
-        wide = (x0 - ICON_MARGIN, y0 - ICON_MARGIN, x1 + ICON_MARGIN, y1 + ICON_MARGIN)
-        region = gray(crop(image, wide))
-        for name, template in load_group("active_icons").items():
-            if name.endswith(side):
-                sides[side][kind_of(name)] = match_score(region, template)
-    both = {kind: min(score, sides["right"][kind]) for kind, score in sides["left"].items()}
-    best = max(both, key=both.__getitem__)
-    if both[best] < ICON_MIN:
+    templates = load_group("active_icons")
+    x0, y0, x1, y1 = layout.shifted(layout.ACTIVE_ICON_LEFT, offset)
+    left = gray(crop(image, (x0 - SHIFT_MAX, y0 - DROP_MARGIN, x1 + ICON_MARGIN, y1 + DROP_MARGIN)))
+    rx0, ry0, rx1, ry1 = layout.shifted(layout.ACTIVE_ICON_RIGHT, offset)
+    found: list[tuple[float, str, int]] = []  # (左右の低い方の点数, 種類, 横のずれ)
+    for name, template in templates.items():
+        if not name.endswith("left"):
+            continue
+        match = best_match(left, template)
+        dx = match.x - SHIFT_MAX
+        right = (
+            rx0 + dx - ICON_MARGIN,
+            ry0 - DROP_MARGIN,
+            rx1 + dx + ICON_MARGIN,
+            ry1 + DROP_MARGIN,
+        )
+        pair = templates[name.removesuffix("left") + "right"]
+        score = min(match.score, match_score(gray(crop(image, right)), pair))
+        found.append((score, kind_of(name), dx))
+    score, best, dx = max(found)
+    if score < ICON_MIN:
         return None
-    frame = crop(image, layout.shifted(FRAME_BOX, offset))
+    fx0, fy0, fx1, fy1 = layout.shifted(FRAME_BOX, offset)
+    # 大きくずれると、枠の帯が画面左の黒い帯にかかり、黒い枠(ジャンゴ)と読んでしまう
+    left_edge = max(fx0 + dx, layout.BASE_LEFT + offset + 1)
+    frame = crop(image, (left_edge, fy0, left_edge + fx1 - fx0, fy1))
     hsv = np.asarray(cv2.cvtColor(frame, cv2.COLOR_BGR2HSV), dtype=np.uint8)
     return ActiveCard(Card(best), _owner(hsv))

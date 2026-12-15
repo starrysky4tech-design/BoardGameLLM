@@ -125,6 +125,7 @@ def reach(
     awaiting: tuple[int, Card] | None = None,
     turn: int | None = None,
     bullets: dict[str, int] | None = None,
+    board_only: bool = False,
 ) -> list[Node] | None:
     """`nodes` と、そこから相手が進めて届く候補。多すぎれば None。
 
@@ -134,12 +135,13 @@ def reach(
     下回った候補は捨てる。
 
     `awaiting` があるときは自分が選ぶ場面で、盤面が同じ候補は 1 つにまとめる(直前に解決した
-    カードは、画面との照合に使わない)。
+    カードは、画面との照合に使わない)。`board_only` も同じようにまとめる。配り直しへ進めるときは
+    直前に解決したカードを使わず、区別すると件数が上限を超える。
     """
 
     def key(node: Node) -> object:
         state = unobserved_bullets_dropped(node.state)
-        return (state, node.resolved) if awaiting is None else state
+        return (state, node.resolved) if awaiting is None and not board_only else state
 
     def spent(state: ColtState) -> bool:
         return bullets is not None and any(
