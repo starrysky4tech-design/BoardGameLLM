@@ -326,3 +326,18 @@ def test_strategy_chooses_to_use_a_supported_power(bird: str) -> None:
     run, _ = executor("prompt:tuck", state)
     strategy = SupportedStrategy(WingspanStrategy(random.Random(0), rules), run)
     assert strategy.choose(state, rules.legal_moves(state), TimeBudget(5.0)) == UsePower()
+
+
+@needs_real
+def test_draw_spread_visible_on_real_screens() -> None:
+    """札を引く画面の大きい札が出ているか。出ていない画面(目的ボードの説明が重なる)では押さない(実機 2026-12-15)。"""
+    import cv2
+
+    from bglm.plugins.wingspan.vision.screens import draw_spread_visible
+
+    shown = cv2.imread(str(DATA / "511_draw_spread.png"))
+    hidden = cv2.imread(str(DATA / "510_draw_spread_hidden.png"))
+    if shown is None or hidden is None:
+        pytest.skip("実画面が無い(Git 管理外)")
+    assert draw_spread_visible(shown)
+    assert not draw_spread_visible(hidden)

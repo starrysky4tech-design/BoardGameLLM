@@ -71,6 +71,17 @@ def _leather_fraction(image: Image, rect: Rect) -> float:
     return float(np.mean((hue >= 5) & (hue <= 22) & (sat >= 90) & (val >= 60) & (val <= 200)))
 
 
+DRAW_SPREAD = (900, 150, 1800, 500)  # 札を引く画面で、トレイの大きい札が並ぶ帯
+DRAW_SPREAD_LEATHER_MAX = (
+    0.25  # 大きい札が出ていれば革色は約 0.1、出ていない盤では約 0.4(実機 2026-12-15)
+)
+
+
+def draw_spread_visible(image: Image) -> bool:
+    """札を引く画面の、トレイと山札の大きい札が出ているか(盤の革色が帯を埋めていなければ出ている)。"""
+    return _leather_fraction(image, DRAW_SPREAD) < DRAW_SPREAD_LEATHER_MAX
+
+
 DIAMOND_SHIFT = (
     60  # 画面の描画が左右にずれても見つける範囲(実機: 新しい対局で 141 → 97 と、左へ約 44px ずれた)
 )

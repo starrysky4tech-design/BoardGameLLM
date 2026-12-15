@@ -67,6 +67,7 @@ from bglm.plugins.wingspan.vision.hand_reader import read_hand_names
 from bglm.plugins.wingspan.vision.mat import Image
 from bglm.plugins.wingspan.vision.prompt import DEVICE_POWER_PROMPTS, PromptKind
 from bglm.plugins.wingspan.vision.recognizer import KNOWN_BONUS_NAMES, WingspanRecognizer
+from bglm.plugins.wingspan.vision.screens import draw_spread_visible
 from bglm.plugins.wingspan.vision.tracker import Tracker
 
 PRESS_HOLD_MS = 250
@@ -288,9 +289,11 @@ class WingspanExecutor:
             case LayEgg(at=at):
                 return self._lay_egg(state, at)
             case TakeTray(index=i):
+                self._require_draw_spread(io)
                 steps = [Step(press(layout.DRAW_TRAY_X[i], layout.DRAW_Y), pause=1.0)]
                 return steps + self._confirm_draw(state)
             case TakeDeck():
+                self._require_draw_spread(io)
                 steps = [Step(press(*layout.DRAW_DECK), pause=DECK_ANIMATION_SEC)]
                 return steps + self._confirm_draw(state)
             case Reroll():
@@ -389,6 +392,16 @@ class WingspanExecutor:
         ):
             steps.append(Step(press(*layout.CONFIRM), pause=2.0))
         return steps
+
+    @staticmethod
+    def _require_draw_spread(io: GameIo) -> None:
+        """札を引く画面の大きい札(トレイと山札)が出ていなければ、押さずに止める。
+
+        目的ボードの説明などが重なって大きい札が出ない画面で、押す位置が盤の鳥に当たり、
+        鳥を選んで確定し、スキップの確認になった(実機 2026-12-15)。
+        """
+        if not draw_spread_visible(io.capture().image):
+            raise UnsupportedError("draw_spread_hidden")
 
     @staticmethod
     def _confirm_draw(state: WingspanState) -> list[Step]:
