@@ -428,7 +428,8 @@ class WingspanExecutor:
             return []
         die = power_panel.offered_die(io.capture().image, self._dx)
         if die is None:
-            raise UnsupportedError("no_offered_die")
+            # 餌箱に対象の餌が無く、使えない案内(追跡の餌箱の読み違い)。確定だけで進む(スキップの確認が出れば押す)
+            return self._plan(io, state, SkipPower())
         dx = self._dx
         checked = partial(power_panel.keep_checked, dx=dx)
         selected = partial(power_panel.die_selected, dx=dx)

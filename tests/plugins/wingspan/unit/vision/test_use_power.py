@@ -281,11 +281,13 @@ def test_feeder_cache_does_not_confirm_without_the_check() -> None:
     assert layout.CONFIRM not in presses(io)
 
 
-def test_feeder_cache_without_a_bright_die_sends_nothing() -> None:
+def test_feeder_cache_without_a_bright_die_only_confirms() -> None:
     state = state_of(PECKER)
     run, _ = executor("prompt:power_feeder_cache", state)
     io = Io(die_x=None)
-    assert not run.execute(io, state, UsePower()).success and io.actions == []
+    run.execute(io, state, UsePower())
+    # 使える餌が無い案内。ダイスは押さず、確定だけで進む
+    assert presses(io) == [layout.CONFIRM]
 
 
 # ---- 実画面 ----
@@ -300,6 +302,7 @@ def test_real_feeder_panel() -> None:
     die = power_panel.offered_die(real("163a"))
     assert die is not None and abs(die.x - 1990) <= 8
     assert power_panel.offered_die(real("161_next")) is None  # 餌箱が空(振り直しだけ)
+    assert power_panel.offered_die(real("512_feeder_cache_empty_feeder")) is None  # 実機 2026-12-15
     assert power_panel.die_selected(real("163a"))
     assert power_panel.die_selected(real("162_reroll"))
     assert not power_panel.die_selected(real("161_next"))
