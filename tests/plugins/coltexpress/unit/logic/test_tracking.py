@@ -189,3 +189,51 @@ def test_board_only_merges_the_candidates_that_differ_only_in_the_resolved_card(
 
     assert apart is not None and merged is not None
     assert (len(apart), len(merged)) == (2, 1)
+
+
+def test_unobserved_bullets_ignore_opponents_and_neutral_but_keep_mine() -> None:
+    base = _start()
+    me = base.me
+    shot = replace(
+        base,
+        neutral_bullets=2,
+        players=tuple(
+            replace(p, bullets_received=3 if i != me else 1) for i, p in enumerate(base.players)
+        ),
+    )
+    dropped = tracking.unobserved_bullets_dropped(shot)
+
+    assert dropped.neutral_bullets == 0
+    for i, p in enumerate(dropped.players):
+        assert p.bullets_received == (1 if i == me else 0)  # 自分の弾は区別を残す
+    # 撃たれた相手だけが違う盤面は、同じとみなす
+    other = replace(
+        shot,
+        players=tuple(
+            replace(p, bullets_received=0 if i != me else 1) for i, p in enumerate(shot.players)
+        ),
+    )
+    assert tracking.unobserved_bullets_dropped(other) == dropped
+    # 自分の弾が違えば、別の盤面のまま
+    mine_differs = replace(
+        shot,
+        players=tuple(
+            replace(p, bullets_received=2) if i == me else p for i, p in enumerate(shot.players)
+        ),
+    )
+    assert tracking.unobserved_bullets_dropped(mine_differs) != dropped
+
+
+def test_reach_merges_candidates_that_differ_only_in_bullets_the_opponent_received() -> None:
+    base = _start()
+    opponent = 1 - base.me
+    shot = replace(
+        base,
+        players=tuple(
+            replace(p, bullets_received=2) if i == opponent else p
+            for i, p in enumerate(base.players)
+        ),
+    )
+    reached = tracking.reach(RULES, [Node(base), Node(shot)])
+
+    assert reached is not None and len(reached) == 1

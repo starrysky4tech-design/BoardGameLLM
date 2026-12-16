@@ -230,6 +230,15 @@ scripts/
 | `kahuna/logic/simulation.py` | 両者の手札を持つ自己対戦(logic だけで1ゲームを完走する) |
 | `kahuna/vision/recognizer.py` | Kahunaの `Recognizer` |
 | `kahuna/vision/executor.py` | Kahunaの `MoveExecutor` |
+| `kahuna/vision/alignment.py` | 画面の位置合わせ(端末の表示が録画と横にずれるため、認識の前に録画の座標へ戻す) |
+| `kahuna/vision/screens.py` | 画面の種類の判別(固定位置の色とボタン文字のテンプレート) |
+| `kahuna/vision/cards.py` | 場札と手札の名前の読み取り |
+| `kahuna/vision/numbers.py` | 山札・ラウンド・得点の数字の読み取り |
+| `kahuna/vision/glyphs.py` | 白い文字の切り出しと色のマスク |
+| `kahuna/vision/sticks.py` | 盤上の杖コマの検出 |
+| `kahuna/vision/stones.py` | 島のカフナコマの検出 |
+| `kahuna/vision/templates.py` | 認識テンプレート(Git管理外の `assets/kahuna/templates/`)の読み込み |
+| `kahuna/vision/describe.py` | 認識結果を評価セットの正解と比べる要素ごとの値に分解する |
 | `kahuna/data/board.json` | 島と点線の定義 |
 | `kahuna/data/strategy.toml` | 評価関数の重み |
 | `hive/__init__.py` | Hiveの `GamePlugin`(`create_plugin`)。組み立てと公開だけ |
