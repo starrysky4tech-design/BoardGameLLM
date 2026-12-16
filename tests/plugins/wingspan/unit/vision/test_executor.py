@@ -222,10 +222,19 @@ def test_take_last_die_rerolls_when_more_food_remains() -> None:
 def test_bonus_pick_prompt_selects_the_left_card_and_confirms(move) -> None:  # type: ignore[no-untyped-def]
     # 515: 能力で「ボーナスカードを選んでください」。大きい札は出ない。左のボーナスカードを押して確定する(実機 2026-12-15)
     io = FakeIo(cv2.imread(str(DATA / "515_bonus_pick.png")))
-    result = executor(["prompt:pick_card"]).execute(io, state_of(queue=(DrawTask(1),)), move)
+    tracker = Tracker()
+    run = executor(["prompt:pick_card"])
+    run._tracker = tracker
+    before = state_of(queue=(DrawTask(1),))
+    result = run.execute(io, before, move)
     assert result.success and len(io.actions) == 2
     assert is_press(io.actions[0], *layout.BONUS_PICK)
     assert is_press(io.actions[1], *layout.CONFIRM)
+    # 手札ではなくボーナスが 1 枚増える(追跡の手札を実際とずらさない)
+    after = tracker.state
+    assert after is not None
+    assert after.players[0].hand == before.players[0].hand
+    assert len(after.players[0].bonus) == len(before.players[0].bonus) + 1
 
 
 @needs_real

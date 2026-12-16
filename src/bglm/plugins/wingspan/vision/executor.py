@@ -144,10 +144,12 @@ class WingspanExecutor:
         self._hand_reader = hand_reader or self._read_hand
         self._slot_reader = slot_reader or self._read_slot
         self._tucked: str | None = None  # 差し込みの枠で実際に読めた札
+        self._bonus_picked = False  # 能力のボーナスカード選択(手札ではなくボーナスに入る)を選んだ
 
     def execute(self, io: GameIo, state: WingspanState, move: Move) -> ExecutionResult:
         actions: list[InputAction] = []
         self._tucked = None
+        self._bonus_picked = False
         if isinstance(move, PlayBird):
             fixed = self._verify_hand(io, state, move)
             if isinstance(fixed, ExecutionResult):
@@ -206,9 +208,10 @@ class WingspanExecutor:
                 self._tucked
             )  # 枠で読めた札を差し込んだ(手札の並びが追跡と違うことがある)
         if self._tracker is not None:
-            self._tracker.state = self._rules.apply(
-                state, move
-            )  # 実行できた手の予測を、次の観測の土台にする
+            predicted = self._rules.apply(state, move)  # 実行できた手の予測を、次の観測の土台にする
+            if self._bonus_picked:
+                predicted = self._as_bonus_pick(state, predicted)
+            self._tracker.state = predicted
         return ExecutionResult(True, actions=tuple(actions))
 
     def _read_hand(self, io: GameIo, count: int, names: list[str]) -> list[str] | None:
@@ -406,7 +409,16 @@ class WingspanExecutor:
         return steps
 
     @staticmethod
-    def _bonus_pick(io: GameIo) -> list[Step] | None:
+    def _as_bonus_pick(before: WingspanState, after: WingspanState) -> WingspanState:
+        """札を引く手の予測を、ボーナスカードを 1 枚得た形に直す(手札・トレイ・山札は変わらず、ボーナスが 1 枚増える)。"""
+        me = before.to_move
+        old, new = before.players[me], after.players[me]
+        fixed = replace(new, hand=old.hand, bonus=(*old.bonus, UNKNOWN_CARD))
+        return replace(
+            after, tray=before.tray, deck=before.deck, discard=before.discard
+        ).with_player(me, fixed)
+
+    def _bonus_pick(self, io: GameIo) -> list[Step] | None:
         """能力で「ボーナスカードを選んでください」(2 枚から 1 枚。アメリカトキコウなど)が出ていれば、左の札を選んで確定する。
 
         札を引く画面の大きい札とは別の画面で、押す場所が違う(実機 2026-12-15)。札の中身は読まず、左を選ぶ。
@@ -414,6 +426,7 @@ class WingspanExecutor:
         image = io.capture().image
         if draw_spread_visible(image) or not bonus_cards_visible(image):
             return None
+        self._bonus_picked = True
         return [
             Step(press(*layout.BONUS_PICK), pause=1.5),
             Step(press(*layout.CONFIRM), pause=2.0),
