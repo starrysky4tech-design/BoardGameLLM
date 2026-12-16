@@ -201,11 +201,18 @@ def _tuck_then_lay(
     return s, (TuckTask(at, then_lay=int(w.param("lay", 1))),)
 
 
+def _tuck_then_draw(
+    s: WingspanState, t: CardTable, p: int, at: Placement, w: Power
+) -> tuple[WingspanState, tuple[Task, ...]]:
+    return s, (TuckTask(at, then_draw=int(w.param("draw", 1))),)
+
+
 DECIDE: dict[str, tuple[Callable[..., bool], DecideEffect]] = {
     "gain_feeder_cache": (_can_feeder_cache, _feeder_cache),
     "discard_food_tuck_from_deck": (_can_pay_food, _pay_food_tuck),
     "tuck_from_hand_then_gain": (_can_tuck_from_hand, _tuck_then_gain),
     "tuck_from_hand_then_lay": (_can_tuck_from_hand, _tuck_then_lay),
+    "tuck_from_hand_then_draw": (_can_tuck_from_hand, _tuck_then_draw),
 }
 
 # ---- PINK ----

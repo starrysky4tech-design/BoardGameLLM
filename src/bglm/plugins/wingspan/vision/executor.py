@@ -518,7 +518,7 @@ class WingspanExecutor:
 
     @staticmethod
     def _can_tuck(state: WingspanState, card: str) -> bool:
-        """差し込んで餌を得る能力の、手札にある札。産卵が続く能力は、後の画面を観測していない。"""
+        """差し込んで餌を得る・札を引く能力の、手札にある札。産卵が続く能力は、後の画面を観測していない。"""
         task = state.queue[0] if state.queue else None
         return (
             isinstance(task, TuckTask)

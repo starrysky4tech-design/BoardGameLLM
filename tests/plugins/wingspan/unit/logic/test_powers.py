@@ -12,6 +12,7 @@ from bglm.plugins.wingspan.logic.models import Food, Habitat, PlacedBird, Placem
 from bglm.plugins.wingspan.logic.rules import WingspanRules
 from bglm.plugins.wingspan.logic.state import (
     Decline,
+    DrawTask,
     GainFood,
     LayEggs,
     PlayBird,
@@ -197,6 +198,20 @@ def test_tuck_from_hand_then_gain_invertebrate() -> None:
     s = RULES.apply(s, TuckCard(WARBLER))
     mine = s.players[0]
     assert mine.birds()[0].tucked == 1 and mine.hand == () and mine.count(Food.INVERTEBRATE) == 1
+
+
+def test_tuck_from_hand_then_draw() -> None:
+    # クロワカモメ(観測): 手札から差し込むと、カードを 1 枚引く選択に進む
+    gull = board(forest=[PlacedBird("クロワカモメ")], hand=(WARBLER,))
+    s = state_of(gull, board())
+    s = RULES.apply(s, GainFood())
+    s = RULES.apply(s, TakeDie(0, Food.FISH))
+    s = RULES.apply(s, Decline())
+    s = RULES.apply(s, UsePower())
+    assert isinstance(s.queue[0], TuckTask)
+    s = RULES.apply(s, TuckCard(WARBLER))
+    assert s.players[0].birds()[0].tucked == 1
+    assert isinstance(s.queue[0], DrawTask)
 
 
 def test_tuck_from_hand_then_lay_when_played() -> None:

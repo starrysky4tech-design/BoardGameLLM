@@ -354,6 +354,8 @@ def _tuck(state: WingspanState, task: TuckTask, card: str) -> WingspanState:
     if task.then_lay:
         state = replace(state, queue=state.queue[1:])
         return _push(state, LayEggsTask(task.then_lay, where=task.at))
+    if task.then_draw:
+        return _pop(state, DrawTask(task.then_draw))
     return _pop(state)
 
 

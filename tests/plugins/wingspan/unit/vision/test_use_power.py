@@ -169,7 +169,7 @@ def presses(io: Io) -> list[tuple[int, int]]:
 
 def test_supports_only_the_powers_observed_on_the_device() -> None:
     run, _ = executor("prompt:tuck", state_of(ROBIN))
-    for bird in (ROBIN, PECKER, "シマセゲラ", "ノドジロハリオアマツバメ"):
+    for bird in (ROBIN, PECKER, "シマセゲラ", "ノドジロハリオアマツバメ", "クロワカモメ"):
         assert run.supports(state_of(bird), UsePower()), bird
     for bird in (DUCK, "ヤブガラ"):  # 後続の画面を観測していない
         assert not run.supports(state_of(bird), UsePower()), bird

@@ -135,6 +135,7 @@ _POWER_PROMPTS = frozenset(
 DEVICE_POWER_PROMPTS: dict[str, PromptKind] = {
     "gain_feeder_cache": PromptKind.POWER_FEEDER_CACHE,
     "tuck_from_hand_then_gain": PromptKind.TUCK,
+    "tuck_from_hand_then_draw": PromptKind.TUCK,  # 確定の後、「1 枚カードを選ぶ」が続く(実機 2026-12-16)
 }
 
 
