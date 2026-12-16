@@ -13,8 +13,8 @@
 |---|---|---|
 | `20261101-monopoly-vision` | `vision/templates.py` が無い。Log の読み取りは `monopoly-log-reader` の計画に置き換わり、`log_reader.py` は実在 | 該当タスクに「log-reader へ置換」と注記して閉じる |
 | `20261102-monopoly-runtime` | `logic/tracker.py`・`adapter.py`・`vision/recognizer.py`・`describe.py` が無い。実際は `runtime.py`(作業用の実行ループ)で進んだ | 残 55 件のうち、実機の座標確認以外は「`GamePlugin` 化(handoff 11)」へ移して閉じる |
-| `20261111-phase-jaipur` | 計画の `logic/bar_text.py`・`rules.py`・`vision/*` が無い。実際は `engine.py`・`ismcts.py` など logic 側だけ先に作った。設計(01・02)の承認も未取得 | 設計を現状に合わせて書き直し、承認を取り直す |
-| `20261112-phase-nature` | `src/bglm/plugins/nature/` 自体が無い。docs と実機の観測記録だけ | 未着手として扱う。設計の承認から |
+| `20261111-phase-jaipur` | 計画の `logic/bar_text.py`・`rules.py`・`vision/*` が無い。実際は `engine.py`・`ismcts.py` など logic 側だけ先に作った(ファイル名の差。`rules.py` に当たるのは `engine.py`)。設計(01・02)の承認は、別セッションで 2026-12-16 に取得済み | `vision/*` が未着手である点を、tasklist の残項目として管理する |
+| `20261112-phase-nature` | `src/bglm/plugins/nature/` 自体が無い。docs と実機の観測記録だけ。設計の承認は 2026-12-16 に取得済み | 実装は未着手として扱う |
 
 ## 実装済みの疑い(チェック漏れの可能性。確認してから閉じる)
 
@@ -35,3 +35,9 @@
 - 各プランの「実装後の振り返り」が 5 本で未記入(hive・monopoly-autoplay-handoff・jaipur・nature・wingspan)
 - `docs/04` の実装ファイル一覧の更新(kahuna・hive・log-reader)
 - pytest 全件の確認(2026-12-16 実施、領域別): common 379・coltexpress 350・monopoly 631・kahuna 234(実機用 3 件は対象外)・maquis 171・kna 100・jaipur 70・hive 59・snapshot 9、wingspan 30 ファイルすべて成功。失敗 0。wingspan の統合テスト(`test_recorded_game` 77 秒、`test_dry_run` 150 秒)は OCR が CPU を使い切るため、並列実行すると数十倍遅くなる。**領域ごとに順に実行すること**
+
+## 2026-12-16 追記(B1〜B4)
+
+- **Monopoly の `MonopolyPlugin` は骨組みのまま**(`recognizer`・`rules`・`strategy`・`executor` が `NotImplementedError`)。`bglm run --game monopoly` は使えず、`runtime.py` の作業用ループで動かしている。handoff の 11 番が本当の未了項目
+- 「実装後の振り返り」が未記入の 5 本は、いずれも作業が終わっていない(hive は Go/No-Go 未判断、handoff は項目 3〜12 が未了、jaipur・nature・wingspan は進行中)。完了していない計画に振り返りは書かない。完了時に記入する
+- `docs/04` の実装ファイル一覧に 133 件を追記した(ColtExpress・Jaipur・KNA・Maquis・Monopoly・Wingspan と `cli/wiring.py`)

@@ -1,5 +1,7 @@
 # タスクリスト
 
+> **2026-12-16 の注記(棚卸し)**: この計画の Log 読み取り(文型・単語・`vision/log_reader.py`・出来事のイベント化)は、`.steering/20261102-monopoly-log-reader` の計画に置き換わった。計画の `vision/templates.py` は作られていない。実在するのは `vision/screens.py`・`vision/dice.py`・`vision/log_reader.py`・`logic/events.py` とそれぞれのテスト。下の未チェックのうち Log 関連は、log-reader 側で管理する。
+
 <!-- 以下「タスク完了の原則」「タスクをスキップ・変更してよい唯一のケース」は
      正本 `~/.claude/skills/steering/SKILL.md`(モード2)からの**意図的な転記**である。
      このタスクリスト単体でもルールが機能するようにするため。

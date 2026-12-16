@@ -1,5 +1,7 @@
 # タスクリスト
 
+> **2026-12-16 の注記(棚卸し)**: 計画の `logic/tracker.py`・`logic/adapter.py`・`vision/recognizer.py`・`vision/describe.py` は作られていない。実際は、作業用の実行ループ `plugins/monopoly/runtime.py` と、`logic/state_update.py`・`snapshot.py`・`ledger.py`・`trade_advisor.py`・`vision/*_reader.py` で進めた(`test_trade_policy.py` は実在)。**`MonopolyPlugin` は骨組みのまま**で、`recognizer`・`rules`・`strategy`・`executor` は `NotImplementedError` を返すため、`bglm run --game monopoly` はまだ使えない。プラグイン化は `.steering/20261104-monopoly-autoplay-handoff` の 11 番に集約する。このファイルの未チェックは、実機での座標確認を除き、そちらで管理する。
+
 <!-- 以下「タスク完了の原則」「タスクをスキップ・変更してよい唯一のケース」は
      正本 `~/.claude/skills/steering/SKILL.md`(モード2)からの**意図的な転記**である。
      このタスクリスト単体でもルールが機能するようにするため。
