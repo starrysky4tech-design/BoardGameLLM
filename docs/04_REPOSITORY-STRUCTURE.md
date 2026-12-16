@@ -187,6 +187,7 @@ scripts/
 | ファイル(`src/bglm/` 以下) | 主なコンポーネント |
 |---|---|
 | `cli/main.py` | CLIの入口 |
+| `cli/wiring.py` | CLI の部品の組み立て(実機・ファイル・コンソールとの接続。`execute_run` は取得元と入力先を引数で受け取る) |
 | `application/runner.py` | `AgentRunner` |
 | `application/safety.py` | `SafetyGuard` |
 | `application/game_io.py` | `GameIo` の実行用とリプレイ用 |
@@ -319,6 +320,143 @@ scripts/
 | `ssb2/data/weapons.json` | 兵器の性能(ゲーム画面から収集) |
 
 **対応規則**: 共通基盤 `src/bglm/<path>/<name>.py` のテストは `tests/common/unit/<path>/test_<name>.py`、プラグイン `src/bglm/plugins/<game>/<path>/<name>.py` のテストは `tests/plugins/<game>/unit/<path>/test_<name>.py` に置く。
+
+> 以下は 2026-12-16 に、実ファイルの先頭の説明(docstring)から追記した。ColtExpress・Jaipur・KNA・Maquis・Monopoly・Wingspan の分。説明の正本は各ファイルの docstring。
+
+| ファイル(`src/bglm/plugins/` 以下) | 説明 |
+|---|---|
+| `coltexpress/logic/actions.py` | 6 種の行動の解決(p.4)と、能力の効果(p.5)。選べる手の列挙と、選んだ手の適用 |
+| `coltexpress/logic/belief.py` | 隠れた情報の標本化: 相手の手札と山札、裏向きのカード、伏せた財布の額、自分の山札の順 |
+| `coltexpress/logic/cards.py` | 各自の山札・手札・弾。山札の中身は「行動 10 枚 + 受けた弾 − 手札 − 場の自分のカード」で求める |
+| `coltexpress/logic/data.py` | 静的データ(data/*.json)の読み込み。出典は各ファイルに書く |
+| `coltexpress/logic/evaluation.py` | ラウンドの終わりの局面の評価値。重みは data/strategy.toml。単位は $ |
+| `coltexpress/logic/events.py` | ラウンドの最後のイベント 8 種(p.5) |
+| `coltexpress/logic/marshal.py` | 中立の弾と、保安官との遭遇。盗賊を動かす操作はここを通し、遭遇を必ず判定する |
+| `coltexpress/logic/opponents.py` | 規則ベースの方針。模擬の相手と、模擬の中の自分の残りの手に使う |
+| `coltexpress/logic/scoring.py` | 得点と順位(p.3) |
+| `coltexpress/vision/board_scan.py` | 盤を横ドラッグで撮り、最初の盤面(ColtState)を作る。座標は `RESULT.md` §3.6 の実機の値 |
+| `coltexpress/vision/hand.py` | 手札(縮んだ状態)の読み取り |
+| `coltexpress/vision/layout.py` | 画面の固定の領域。取得画像(横向き 2432x1080)の座標で、実機 SHG11 で測った値 |
+| `coltexpress/vision/observer.py` | 共通基盤の `Recognizer` の実装。画面 1 枚の読み取り(`recognizer.py`)を、追跡中の盤面と照合して返す |
+| `coltexpress/vision/played_cards.py` | 場に出たカードの読み取り |
+| `coltexpress/vision/prompts.py` | 実行フェイズの選択の印(橙の枠の正方形)の読み取り |
+| `coltexpress/vision/recognizer.py` | 画面 1 枚の読み取りをまとめ、追跡中の状態(ColtState)と照合する |
+| `coltexpress/vision/templates.py` | テンプレートの読み込み。画像は scripts/coltexpress/build_templates.py が記録画面から作る(グレースケール) |
+| `coltexpress/vision/tokens.py` | 車両ごとの盗賊・保安官・略奪品を読み、複数の画面を 1 つの盤面にまとめる |
+| `coltexpress/vision/turn_track.py` | 画面下の左側の読み取り: ターンの枠の並びと、その上の「ラウンド N : 計画/実行フェイズ!」 |
+| `coltexpress/data/action_cards.json` | 行動カード 10 枚の定義 |
+| `coltexpress/data/cars.json` | 車両ごとの略奪品 |
+| `coltexpress/data/loot.json` | 略奪品の種類と額 |
+| `coltexpress/data/round_cards.json` | ラウンドカード(ターンの並びとイベント) |
+| `coltexpress/data/strategy.toml` | 思考の重み |
+| `jaipur/__init__.py` | jaipur の `GamePlugin` |
+| `jaipur/logic/actions.py` | 合法手の列挙と検査(交換の組み合わせ生成を含む)。並びは `Action` の順序で決定的 |
+| `jaipur/logic/determinize.py` | 見えている情報と矛盾しない全情報の状態を 1 つ作る(探索の各反復の入口) |
+| `jaipur/logic/engine.py` | Jaipur のルールの進行(準備、手の適用、ラウンドの終了と勝者、マッチ) |
+| `jaipur/logic/inference.py` | 次に読めた盤面から、見ていない間の出来事(自分の補充の札と、相手の手)を推定する |
+| `jaipur/logic/ismcts.py` | ISMCTS(Single-Observer Information Set MCTS)。ネットなし版 |
+| `jaipur/logic/knowledge.py` | 公開情報の追跡。自分の手札と公開イベントだけから `PlayerView` を作る(実機と同じ経路) |
+| `jaipur/logic/models.py` | Jaipur の札・手・状態・視点の型。画面に依存しない |
+| `jaipur/logic/rollout.py` | プレイアウト方策と葉の評価。ルールだけで決まり、画面に依存しない |
+| `jaipur/logic/ruleset.py` | Jaipur のルールの数値(data/ruleset.json)の読み込み。出典と未確認の項目は JSON に書く |
+| `jaipur/logic/simulation.py` | 自己対戦(1 マッチを完走させる)。両者とも追跡(`KnowledgeTracker`)の視点だけで判断する |
+| `jaipur/logic/strategy.py` | 探索の設定(data/strategy.toml)と、持ち時間で ISMCTS を回す窓口 |
+| `jaipur/data/ruleset.json` | ルールの数値(出典と未確認の項目つき) |
+| `jaipur/data/strategy.toml` | ISMCTS の設定 |
+| `kna/__init__.py` | King & Assassins のプラグイン。`create_plugin()` を registry が動的に読み込む |
+| `kna/logic/belief.py` | King 側から見た、暗殺者の候補の組。均等な重みで持つ |
+| `kna/logic/board.py` | 盤(通り・屋根・城門)と、隣接・移動の費用・攻撃の届く範囲 |
+| `kna/logic/deck.py` | ラウンドカードの山札(残りの多重集合)。山札は切り直さない(p.7) |
+| `kna/logic/evaluation.py` | 局面の評価値。手番を終えたときの局面を、手番を持っていた側から見て採点する |
+| `kna/logic/rules.py` | King & Assassins のルール(ルールブック Galakta 2013 の p.4〜8)。画面に依存しない |
+| `kna/logic/shove.py` | 押す(p.6)。騎士が市民・暗殺者のいるマスへ入るとき、同じ向きに1マスずつ押し出す |
+| `kna/logic/simulation.py` | 両陣営を方針で動かして、1ゲームを完走する自己対戦。山札は暫定(`deck.provisional_deck`) |
+| `kna/logic/threat.py` | 暗殺者が王を攻撃するまでに要る AP の見積もりと、王が城へ着くまでの距離 |
+| `kna/vision/appearance.py` | 市民12体の見た目。服の色の分布で個体を区別する |
+| `kna/vision/buttons.py` | 行動のボタンと、駒の選択の枠の読み取り |
+| `kna/vision/describe.py` | 認識の結果を、評価セットの正解と比べる要素に分解する |
+| `kna/vision/hud.py` | 画面の周りの表示の読み取り: AP の菱形、手かせの印、ラウンドの数、王の負傷 |
+| `kna/vision/layout.py` | 画面の配置。座標は取得画像(2432x1080)の原寸。値は実機の画像で測った(RESULT.md §2c) |
+| `kna/vision/memo.py` | executor から recognizer への引き継ぎ |
+| `kna/vision/recognizer.py` | 画面の認識。King 側の対局だけに対応する |
+| `kna/data/round_cards.json` | ラウンドカード 15 枚の値 |
+| `kna/data/strategy.toml` | 思考の設定 |
+| `maquis/__init__.py` | Maquis のプラグイン。`create_plugin()` を registry が動的に読み込む。設定の既定は config/maquis.toml |
+| `maquis/logic/resume.py` | 実行ログ(runs/*/steps/*/step.json)に保存した状態から、`MaquisState` を復元する(対局の途中からの再開) |
+| `maquis/logic/simulation.py` | Maquis の自己プレイ(固定シードで再現できる)。方針の比較と、不正な手が出ないことの確認に使う |
+| `maquis/logic/strategy.py` | Maquis の思考。配置はモンテカルロ、行動は貪欲(docs/02 の「Maquis の判断」) |
+| `maquis/vision/alignment.py` | 画面の横ずれの補正 |
+| `maquis/vision/deck_reader.py` | 山札の画面を開いて、捨札の先頭(最も新しく引かれた)カードを読み、閉じる |
+| `maquis/vision/describe.py` | 1 枚の画面から、評価セットの正解と比べる要素を読む(前の状態なし) |
+| `maquis/vision/digits.py` | `N/M`(未配置の団員 / 使える団員)の数字の読み取り |
+| `maquis/vision/executor.py` | Maquis の手を、タップに変えて実行する(docs/02 の「MoveExecutor」) |
+| `maquis/vision/recognizer.py` | Maquis の認識。1枚の取得画像から盤を読み、直前の状態と照らして状態を決める(docs/02「Recognizer」) |
+| `maquis/data/patrol_cards.json` | 巡回カードの定義 |
+| `maquis/data/strategy.toml` | 思考の設定 |
+| `monopoly/__init__.py` | Monopoly のプラグイン。`create_plugin()` を registry が動的に読み込む |
+| `monopoly/guard.py` | 実機の操作を、例外と想定外の画面から守る実行の枠(手順1) |
+| `monopoly/logic/cards.py` | チャンスとコミュニティチェストのカード(各 16 枚)と、山札 |
+| `monopoly/logic/cash_check.py` | Log から予測した所持金と、画面の所持金の食い違いを、どう扱うか決める(画面には依存しない) |
+| `monopoly/logic/catalogue.py` | 土地・鉄道・会社の定義(全 28 件) |
+| `monopoly/logic/engine.py` | Monopoly の模擬エンジン。手番の流れを、2 人のプレイヤーの方針(Policy)で最後まで進める |
+| `monopoly/logic/landing_table.py` | 各マスに止まる頻度(着地 1 回あたり。合計 1)。方針の「期待値」の計算に使う |
+| `monopoly/logic/models.py` | Monopoly の状態と、土地・鉄道・会社の定義(仕様の正本は .steering/20261101-phase-monopoly/LOGIC_SPEC.md) |
+| `monopoly/logic/moves.py` | Monopoly の手の型。画面の種類ごとに、合法な手の集合を決める(adapter が使う) |
+| `monopoly/logic/simulation.py` | 方針どうしを自己対戦させて、勝率を測る。先手と後手は、交互に入れ替える |
+| `monopoly/logic/snapshot.py` | 画面から読んだ土地の状態を、対局の状態(MonopolyState)に変える。画面には依存しない(vision を import しない) |
+| `monopoly/logic/state_update.py` | Log の出来事を、所有・家・抵当の状態(MonopolyState の holdings)へ反映する(画面には依存しない) |
+| `monopoly/vision/board_scan.py` | 全体盤(通常の盤の画面)1 枚から、所有・抵当・家とホテルを読む。タップは要らない |
+| `monopoly/vision/builder.py` | 家の建設(実機)。色グループを押して建設画面を開き、土地の + を押し、Make Changes → Yes で確定する |
+| `monopoly/vision/dialog_reader.py` | 購入画面とオークション画面の文字(土地名、価格、最高入札、所持金)を読む。座標は原寸(2432x1080) |
+| `monopoly/vision/dice.py` | Monopoly の静止した盤のダイスの目を読む。座標は原寸(2432x1080) |
+| `monopoly/vision/holdings.py` | 起動時に、28 か所の所有者と家の数を、実機から読み直す(拡大盤の下辺の棒と、上端の家) |
+| `monopoly/vision/ownership.py` | 土地の詳細画面(MANAGE PROPERTY)の所有者の判定と、全体盤・拡大盤・詳細画面の座標 |
+| `monopoly/vision/property_manager.py` | 土地の管理(抵当に入れる・解除する・家を売る)の実機操作。資金調達(logic/funding.py)の実行に使う |
+| `monopoly/vision/roll_reader.py` | Roll の後の出目を、人手なしで取る(視点の確認、静止の確認、今回の出目の切り分け) |
+| `monopoly/vision/trade_reader.py` | 取引の画面(TRADE)から、双方の提供(土地と現金)を読む |
+| `wingspan/__init__.py` | Wingspan のプラグイン。`create_plugin()` を registry が動的に読み込む |
+| `wingspan/logic/belief.py` | 隠れた情報の標本化(02_DESIGN.md 論点 2) |
+| `wingspan/logic/board.py` | プレイヤーマットの数値(行動の強さ、卵のコスト)。出典はルールブック(R)と、実機の全体ボードの表示 |
+| `wingspan/logic/bonus.py` | ボーナスカードの数え方と点(出典: 付録 A p.4〜5) |
+| `wingspan/logic/cards.py` | 札の表(data/birds.json)の読み込みと検査 |
+| `wingspan/logic/evaluation.py` | 局面の評価値(自分から見た、ゲーム終了時の得点差の見込み)。重みは経験的な初期値で、自己対戦で調整する |
+| `wingspan/logic/goals.py` | ラウンドの目的タイルの数え方と採点(出典: ルールブック R p.11、付録 A p.3) |
+| `wingspan/logic/helpers.py` | 状態を更新する補助(山札、ダイス、卵、餌)。どれも新しい状態を返し、元の状態は変えない |
+| `wingspan/logic/models.py` | Wingspan の状態とデータモデル(docs の正本は .steering/20261112-phase-wingspan/02_DESIGN.md) |
+| `wingspan/logic/payment.py` | 鳥のプレイの餌の払い方の列挙(出典: ルールブック R p.6) |
+| `wingspan/logic/powers.py` | 鳥の能力(実装済みの種類だけ。出典は各札の文と付録 A p.6〜12) |
+| `wingspan/logic/rounds.py` | 手番の終わりとラウンドの終わり(出典: ルールブック R p.5、p.9、p.11) |
+| `wingspan/logic/rules.py` | Wingspan のルール(`Rules` の実装)。合法手、手の適用、終局と勝敗、予測との差 |
+| `wingspan/logic/scoring.py` | 最終得点(出典: ルールブック R p.5、アプリの終局の画面の「詳細」。RESULT.md §10) |
+| `wingspan/logic/setup.py` | ゲームの準備(出典: ルールブック R p.2)。自己対戦と、再開のときの状態づくりに使う |
+| `wingspan/logic/simulation.py` | 両者の方針だけで 1 ゲームを完走させる自己対戦。画面なし |
+| `wingspan/logic/state.py` | ゲームの状態と、手番の途中の「いま答える決定」(Task)、手(Move)の定義 |
+| `wingspan/logic/strategy.py` | 手の選択。各手を打った後、その手番の残りを貪欲に進めた局面を評価し、標本の平均が最も高い手を選ぶ |
+| `wingspan/logic/turn.py` | 手番の進行: 行動を選ぶ → 餌・卵・札を選ぶ → 鳥の能力を 1 羽ずつ使うか決める(アプリと同じ順) |
+| `wingspan/vision/badges.py` | 札の右下のバッジ: 蓄えた餌(円形。色つきの餌の絵)と、差し込んだ札(四角。白い四角に黒い札の絵) |
+| `wingspan/vision/board_reader.py` | 全体ボードの 1 画面から、見えるものをまとめて読む(札、卵、バッジ、数、ダイス、トレイ) |
+| `wingspan/vision/counters.py` | 右端の数(キューブ、餌 5 種)の読み取り。位置は layout、桁は digits(テンプレート照合) |
+| `wingspan/vision/describe.py` | 1 枚の画面(追跡の状態なし)から、評価セットの正解と比べる要素を読む |
+| `wingspan/vision/dialogs.py` | 中央のダイアログの種別の判別(`screens.classify` が DIALOG と決めた画面の、文言による区別) |
+| `wingspan/vision/digits.py` | 右端の数(キューブ、餌 5 種)の読み取り: 桁の切り出しとテンプレート照合 |
+| `wingspan/vision/executor.py` | Wingspan の手を、入力の列に変えて実行する(docs/02「MoveExecutor」、02_DESIGN.md 論点 7) |
+| `wingspan/vision/feeder.py` | 餌箱のダイスの目の読み取り(全体ボードの表示。トレイの上にダイスが散らばる) |
+| `wingspan/vision/final_score.py` | 終局の画面の得点の読み取り(総得点と、「詳細」を押したときの内訳 6 項目) |
+| `wingspan/vision/hand.py` | 手札の配置(画面下の扇状の札の、各札の位置) |
+| `wingspan/vision/hand_reader.py` | 手札の札名を、1 枚ずつタップで拡大して読む(盤を変えない操作。02_DESIGN.md「Recognizer」の入力の例外) |
+| `wingspan/vision/layout.py` | 画面の固定の座標(原寸 2432x1080 の画素)。実機の全体ボードの表示(RESULT.md §2)で測った値 |
+| `wingspan/vision/mat.py` | 全体ボードの読み取り: 枠ごとの札の有無と札名(02_DESIGN.md 論点 5) |
+| `wingspan/vision/names.py` | 札名の照合。OCR で読んだ文字列を、札の表の名前に当てはめる(02_DESIGN.md 論点 4) |
+| `wingspan/vision/ocr.py` | 日本語の OCR で領域を読み、行ごとの文字列にする(`mat.LineReader` の実装) |
+| `wingspan/vision/power_panel.py` | 能力の決定の画面の読み取り(餌箱から得て蓄える、手札からの差し込み。実画面 158〜163 で測った) |
+| `wingspan/vision/prompt.py` | 右下の案内パネルの文言から、いま答える決定の種類を決める(02_DESIGN.md 論点 5) |
+| `wingspan/vision/recognizer.py` | Wingspan の認識。1 枚の画面から、画面種別と(読めるときは)状態を決める(docs/02「Recognizer」) |
+| `wingspan/vision/screens.py` | 画面種別の判別。盤を読んでよい画面か、どんな表示かを、色の特徴だけで決める(OCR もテンプレートも使わない) |
+| `wingspan/vision/tracker.py` | プラグイン内で、認識と executor が共有する「追跡している状態」 |
+| `wingspan/vision/tray.py` | カードトレイの 3 枚の読み取り(全体ボードの表示。盤の下の右) |
+| `wingspan/vision/viewing.py` | 全体ボードに、誰の盤が映っているか(自分 / 相手)と、相手の手番の最中かを、画面上部の肖像と印から決める |
+| `wingspan/data/birds.json` | 鳥カードの表 |
+| `wingspan/data/bonus.json` | ボーナスカードの表 |
 
 ## ファイル配置規則
 
