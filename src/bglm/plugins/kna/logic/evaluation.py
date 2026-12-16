@@ -19,6 +19,7 @@ from bglm.plugins.kna.logic.threat import approach_costs, gate_distance
 WEIGHTS_PATH = Path(__file__).resolve().parents[1] / "data" / "strategy.toml"
 WIN = 1_000_000.0
 FAR = 1_000
+APPROACH_RANGE = 12  # 王への近さを評価に入れる、攻撃の届くマスまでの AP の上限
 
 
 @dataclass(frozen=True)
@@ -29,7 +30,12 @@ class Weights:
 
 def load_weights(path: Path = WEIGHTS_PATH) -> Weights:
     data = tomllib.loads(path.read_text(encoding="utf-8"))
-    return Weights(dict(data["king"]), dict(data["assassin"]))
+    weights = Weights(dict(data["king"]), dict(data["assassin"]))
+    # docs/05 の「パラメータ境界値の設計」: 範囲外は読み込み時に弾く
+    floor = weights.assassin["approach_floor"]
+    if not 0 <= floor <= APPROACH_RANGE:
+        raise ValueError(f"approach_floor は 0〜{APPROACH_RANGE}: {floor}")
+    return weights
 
 
 def _wounds_possible(cost: int, ap: int) -> int:
@@ -102,7 +108,9 @@ def score_for_assassin(state: KnaState, board: Board, weights: Weights) -> float
     costs = approach_costs(state, board)
     own = [p for p in state.pieces if p.id in state.assassins]
     knights = [p for p in state.pieces if p.id in KNIGHT_IDS]
-    approach = sum(max(0, 12 - costs.get(p.cell, FAR)) for p in own)
+    # 近づきすぎて、攻撃の前に王側の番で倒されないよう、下限より近くは評価を増やさない
+    floor = w["approach_floor"]
+    approach = sum(max(0, APPROACH_RANGE - max(floor, costs.get(p.cell, FAR))) for p in own)
     revealed = [p for p in own if p.revealed]
     exposed = sum(
         1

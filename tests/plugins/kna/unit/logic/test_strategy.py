@@ -1,12 +1,14 @@
 """思考と自己対戦。"""
 
+from dataclasses import replace
+from pathlib import Path
 from random import Random
 
 import pytest
 
 from bglm.core.models import TimeBudget
 from bglm.plugins.kna.logic.belief import hypotheses
-from bglm.plugins.kna.logic.evaluation import load_weights, score_for_king
+from bglm.plugins.kna.logic.evaluation import load_weights, score_for_assassin, score_for_king
 from bglm.plugins.kna.logic.models import (
     AttackKing,
     Capture,
@@ -96,3 +98,35 @@ def test_capture_that_may_complete_the_three_assassins_is_not_penalized() -> Non
     assert (
         KnaStrategy(rules).choose(state, rules.legal_moves(state), TimeBudget(5.0)) != FinishTurn()
     )
+
+
+def test_assassin_gains_nothing_from_coming_closer_than_the_approach_floor() -> None:
+    # 攻撃の前に王側の番で倒されないよう、下限(approach_floor)より近づいても評価は増えない
+    layout = board(".........", "........G")
+    weights = load_weights()
+    floor = int(weights.assassin["approach_floor"])
+    assert floor >= 2
+
+    def score(col: int) -> float:
+        state = assassin_turn(king(0, 0), citizen(8, col, 0), citizen(9, 8, 1), citizen(10, 7, 1))
+        return score_for_assassin(state, layout, weights)
+
+    # 王のいるマスの隣までの費用が下限以下になる位置は、同じ評価。遠い位置は、より低い
+    assert score(2) == score(3)
+    assert score(8) < score(2)
+    no_floor = replace(weights, assassin={**weights.assassin, "approach_floor": 0.0})
+    assert score_for_assassin(
+        assassin_turn(king(0, 0), citizen(8, 2, 0), citizen(9, 8, 1), citizen(10, 7, 1)),
+        layout,
+        no_floor,
+    ) >= score(2)
+
+
+def test_an_approach_floor_out_of_range_is_rejected(tmp_path: Path) -> None:
+    text = (Path(__file__).parents[5] / "src/bglm/plugins/kna/data/strategy.toml").read_text(
+        encoding="utf-8"
+    )
+    bad = tmp_path / "strategy.toml"
+    bad.write_text(text.replace("approach_floor = 5.0", "approach_floor = 13.0"), encoding="utf-8")
+    with pytest.raises(ValueError, match="approach_floor"):
+        load_weights(bad)
