@@ -37,6 +37,12 @@ def test_unknown_card_is_not_forced_onto_a_similar_known_card() -> None:
     assert match_name("オオミチパシリ", NAMES) is None  # その OCR の誤読も
 
 
+def test_a_name_missing_a_prefix_is_a_different_card() -> None:
+    # 実機 2026-12-19: 手札の「ウタスズメ」(表に無い)を「ヒメウタスズメ」(類似度 0.83)に当てはめて、手札の照合が食い違い停止した
+    assert match_name("ウタスズメ", NAMES) is None
+    assert match_name("ウタスズメ。", NAMES) is None
+
+
 def test_empty_or_symbol_only_text_is_not_a_name() -> None:
     assert match_name("", NAMES) is None
     assert match_name(" ・ー ", NAMES) is None  # 記号だけでも、どの札にも当てはまらない

@@ -39,6 +39,12 @@ def similarity(a: str, b: str) -> float:
     return SequenceMatcher(None, fold(a), fold(b)).ratio()
 
 
+def _is_truncation(text: str, name: str) -> bool:
+    """読んだ文字列が、表の名前の一部(2 字以上欠けた部分)そのものなら、別の札の名前(例: ウタスズメ と ヒメウタスズメ)。"""
+    read, full = fold(text), fold(name)
+    return read != full and read in full and len(full) - len(read) >= 2
+
+
 @dataclass(frozen=True)
 class NameMatch:
     name: str  # 表の札名
@@ -61,6 +67,8 @@ def match_name(
         return None
     margin = scored[0][0] - (scored[1][0] if len(scored) > 1 else 0.0)
     if margin < min_margin:
+        return None
+    if _is_truncation(text, scored[0][1]):
         return None
     return NameMatch(scored[0][1], scored[0][0], margin)
 
