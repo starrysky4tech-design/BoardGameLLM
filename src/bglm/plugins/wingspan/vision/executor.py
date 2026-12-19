@@ -281,7 +281,11 @@ class WingspanExecutor:
             case LayEggs():
                 return [
                     self._slot(
-                        Habitat.GRASSLAND, len(board.row(Habitat.GRASSLAND)), PromptKind.LAY_EGGS
+                        Habitat.GRASSLAND,
+                        len(board.row(Habitat.GRASSLAND)),
+                        PromptKind.LAY_EGGS,
+                        # 全ての鳥の卵が上限だと、選択ではなく「産卵できる鳥がいません。スキップしてください」が出る
+                        also=("prompt:unknown",),
                     )
                 ]
             case DrawCards():
@@ -365,9 +369,9 @@ class WingspanExecutor:
         return press(x + self._dx, y)
 
     @staticmethod
-    def _slot(habitat: Habitat, birds: int, prompt: PromptKind) -> Step:
+    def _slot(habitat: Habitat, birds: int, prompt: PromptKind, also: tuple[str, ...] = ()) -> Step:
         x, y = layout.action_slot(habitat, birds)
-        return Step(press(x, y), expect=frozenset({f"prompt:{prompt.value}"}), pause=1.0)
+        return Step(press(x, y), expect=frozenset({f"prompt:{prompt.value}", *also}), pause=1.0)
 
     def _take_die(self, io: GameIo, state: WingspanState, index: int, food: Food) -> list[Step]:
         """餌の選択パネルの下段のダイスのボタンを押す(盤の餌箱のダイスは押しても選べない)。"""
