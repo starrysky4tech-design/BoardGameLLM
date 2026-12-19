@@ -18,6 +18,7 @@ from enum import StrEnum
 import cv2
 import numpy as np
 
+from bglm.plugins.wingspan.vision.counters import hud_shift
 from bglm.plugins.wingspan.vision.mat import Image, paper_fraction
 
 Rect = tuple[int, int, int, int]
@@ -127,7 +128,9 @@ def classify(image: Image) -> ScreenInfo:
     if image.shape[:2] != (1080, 2432):
         return ScreenInfo(ScreenKind.UNKNOWN, False)
     center = paper_fraction(image, CENTER)
-    prompt = paper_fraction(image, PROMPT_PANEL) >= PROMPT_MIN
+    dx = hud_shift(image)  # 描画が左右にずれる対局では、案内パネルも同じだけずれる(実機: −43)
+    x0, y0, x1, y1 = PROMPT_PANEL
+    prompt = paper_fraction(image, (x0 + dx, y0, x1 + dx, y1)) >= PROMPT_MIN
     if center >= DIALOG_MIN:
         return ScreenInfo(ScreenKind.DIALOG, False)
     if paper_fraction(image, CONFIRM_PANEL) >= CONFIRM_MIN:

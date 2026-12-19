@@ -33,6 +33,8 @@ LABELS = [
     ("119_mat", M, True),
     ("030_forest_action", M, True),
     ("255_draw", M, True),
+    # 描画が左へ 43px ずれた対局の「生息地を選んでください」(パネルも左へずれる。固定の位置では 0.35 で見落とした)
+    ("460_choose_habitat_shifted", M, True),
     ("291", M, True),
     # 札を選んだ後の引く画面(持ち上がった大きい札が、盤の上端を覆う)
     ("065_take_tray", M, True),

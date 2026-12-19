@@ -65,10 +65,12 @@ def new_run_id(game: str, now: datetime) -> str:
 
 def step_line(record: StepRecord) -> str:
     """実行中の1行表示: 手番 / 画面名 / 信頼度 / 選択手 / 所要時間(docs/02「CLI設計」)。"""
-    ui = record.recognition["ui"]
     move = record.chosen_move
     move_text = "-" if move is None else str(move.get("type", move))
     seconds = sum(record.elapsed_ms.values()) / 1000
+    ui = record.recognition.get("ui")
+    if ui is None:  # 接続が切れて画面を読めなかった手(認識結果が空)
+        return f"{record.step:>4}  (画面を読めなかった)  {move_text:<12} {seconds:5.1f}秒"
     return (
         f"{record.step:>4}  {ui['screen']:<14} 信頼度 {record.recognition['confidence']:.2f}  "
         f"{move_text:<12} {seconds:5.1f}秒"
