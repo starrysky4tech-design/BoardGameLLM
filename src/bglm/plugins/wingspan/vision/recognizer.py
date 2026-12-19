@@ -39,6 +39,7 @@ from bglm.plugins.wingspan.logic.state import (
 from bglm.plugins.wingspan.vision import layout
 from bglm.plugins.wingspan.vision.badges import BadgeKind
 from bglm.plugins.wingspan.vision.board_reader import BirdRead, MatRead, read_mat
+from bglm.plugins.wingspan.vision.counters import hud_shift
 from bglm.plugins.wingspan.vision.dialogs import (
     DIALOG_SCALE,
     DialogKind,
@@ -245,7 +246,7 @@ class WingspanRecognizer:
             elif name == "habitat":
                 # 新しい対局の既定は生息地の表示。全体ボードに切り替える。ボタンは切り替え(トグル)なので、
                 # 押した後は、画面が変わるまで待ち、再び押さない(切り替えの途中を「まだ生息地」と読んで 2 度押すと、元に戻る)
-                io.perform(Tap(Point(*layout.MAT_BUTTON)))
+                io.perform(Tap(self._hud_point(io, layout.MAT_BUTTON)))
                 for _wait in range(8):
                     self._sleep(1.0)
                     if self.screen_name(io.capture().image) != "habitat":
@@ -255,7 +256,7 @@ class WingspanRecognizer:
             elif name in _BOOTSTRAP_CONFIRM_SCREENS:
                 # 能力の獲得の確認(決定ではない)。確定を押して閉じる。決定が要る案内(餌・卵・札の選択)は、
                 # 何を選ぶ途中か分からず、手札の拡大も安全と確かめていないので、ここでは扱わない
-                io.perform(Tap(Point(*layout.CONFIRM)))
+                io.perform(Tap(self._hud_point(io, layout.CONFIRM)))
                 self._sleep(3.0)
             elif name == "opponent_turn":
                 self._sleep(2.0)
@@ -355,6 +356,11 @@ class WingspanRecognizer:
         if kind in (ScreenKind.UNKNOWN, ScreenKind.DIALOG, ScreenKind.HABITAT):
             return read_setup(image, self._dialog_reader())
         return SetupKind.NONE
+
+    @staticmethod
+    def _hud_point(io: GameIo, at: tuple[int, int]) -> Point:
+        """左右のパネルのボタンの位置。描画が横にずれる対局では、そのずれだけ動かす(`hud_shift`)。"""
+        return Point(at[0] + hud_shift(io.capture().image), at[1])
 
     def _setup_keep(
         self, image: Image, previous: WingspanState | None

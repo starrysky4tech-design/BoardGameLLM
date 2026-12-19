@@ -95,11 +95,12 @@ def test_setup_state_offers_keep_moves_and_the_strategy_picks_a_supported_one() 
 
 
 class FakeIo:
-    def __init__(self) -> None:
+    def __init__(self, image: np.ndarray | None = None) -> None:  # type: ignore[type-arg]
         self.actions: list[InputAction] = []
+        self.image = np.zeros((1080, 2432, 3), dtype=np.uint8) if image is None else image
 
     def capture(self) -> Frame:
-        return Frame.from_image(np.zeros((1080, 2432, 3), dtype=np.uint8), datetime(2026, 11, 14))
+        return Frame.from_image(self.image, datetime(2026, 11, 14))
 
     def perform(self, action: InputAction) -> None:
         self.actions.append(action)
@@ -115,7 +116,12 @@ class Scripted:
         return name
 
 
-def test_keep_setup_presses_the_chosen_cards_foods_and_the_left_bonus() -> None:
+@pytest.mark.parametrize("shifted", [False, True])
+def test_keep_setup_presses_the_chosen_cards_foods_and_the_left_bonus(shifted: bool) -> None:
+    # shifted: 描画が左へ 43px ずれた対局(実機の画面 434_setup)。右のパネル(餌・確定)だけ、そのずれだけ動く
+    if shifted and not (DATA / "434_setup.png").exists():
+        pytest.skip("実画面が無い(Git 管理外)")
+    dx = -43 if shifted else 0
     from dataclasses import replace
 
     from bglm.plugins.wingspan.logic.goals import all_goal_tiles
@@ -159,7 +165,7 @@ def test_keep_setup_presses_the_chosen_cards_foods_and_the_left_bonus() -> None:
         sleep=lambda _s: None,
         clock=lambda: float(next(ticks)),
     )
-    io = FakeIo()
+    io = FakeIo(cv2.imread(str(DATA / "434_setup.png")) if shifted else None)
     result = ex.execute(io, state, move)
     assert result.success, result.reason
 
@@ -173,15 +179,16 @@ def test_keep_setup_presses_the_chosen_cards_foods_and_the_left_bonus() -> None:
     )  # アメリカヤマセミ(左から 2 番目)
     assert pressed[1] == (layout.SETUP_CARD_X[4], layout.SETUP_CARD_Y)  # ヤブガラ(5 番目)
     foods = [
-        layout.SETUP_FOOD_X[layout.FOOD_ORDER_ON_SCREEN.index(f)]
+        layout.SETUP_FOOD_X[layout.FOOD_ORDER_ON_SCREEN.index(f)] + dx
         for f in ("fish", "invertebrate", "seed")
     ]
     assert [p[0] for p in pressed[2:5]] == foods and all(
         p[1] == layout.SETUP_FOOD_Y for p in pressed[2:5]
     )
-    assert pressed[5] == layout.CONFIRM
+    confirm = (layout.CONFIRM[0] + dx, layout.CONFIRM[1])
+    assert pressed[5] == confirm
     assert pressed[6] == (layout.SETUP_BONUS_X[0], layout.SETUP_BONUS_Y)  # 左のボーナス
-    assert pressed[7] == layout.CONFIRM
+    assert pressed[7] == confirm
     assert tracker.state is not None and tracker.state.pending_setup == ()
     assert tracker.state.players[0].hand == ("アメリカヤマセミ", "ヤブガラ")
     assert tracker.state.players[0].food == (

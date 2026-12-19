@@ -308,9 +308,9 @@ class WingspanExecutor:
                 steps = self._deck_press(io)
                 return steps + self._confirm_draw(state)
             case Reroll():
-                return [Step(press(*layout.REROLL), pause=3.0)]
+                return [Step(self._hud_press(*layout.REROLL), pause=3.0)]
             case Decline():
-                return [Step(press(*layout.CONFIRM), pause=2.0)]
+                return [Step(self._hud_press(*layout.CONFIRM), pause=2.0)]
             case UsePower():
                 return self._use_power(io, state)
             case TuckCard(card=card):
@@ -318,7 +318,7 @@ class WingspanExecutor:
             case SkipPower():
                 # 確認ダイアログ(スキップ)が出ない案内もある(矢印を押すだけで進む)ので、出たときだけ押す
                 return [
-                    Step(press(*layout.CONFIRM), pause=1.5),
+                    Step(self._hud_press(*layout.CONFIRM), pause=1.5),
                     Step(
                         press(*layout.SKIP_CONFIRM),
                         pause=2.0,
@@ -332,13 +332,13 @@ class WingspanExecutor:
             case AckTurnStart():
                 return [Step(press(*TURN_START_AT), pause=3.0)]
             case AckRound():
-                return [Step(press(*layout.CONFIRM), pause=3.0)]
+                return [Step(self._hud_press(*layout.CONFIRM), pause=3.0)]
             case AckConfirm():
                 # 獲得の量を選ぶ能力は、量を選ばずに確定するとスキップの確認が出る。出たときだけ、「スキップしない」→
                 # 「全て獲得」→確定にする(出なければ、最初の確定だけで済んだ)
                 skip = frozenset({SKIP_CONFIRM_SCREEN})
                 return [
-                    Step(press(*layout.CONFIRM), pause=2.0),
+                    Step(self._hud_press(*layout.CONFIRM), pause=2.0),
                     Step(press(*layout.SKIP_DECLINE), pause=1.5, only_on=skip),
                     Step(
                         self._hud_press(*layout.GAIN_ALL),
@@ -346,11 +346,15 @@ class WingspanExecutor:
                         only_on=frozenset({"prompt:power_gain"}),
                     ),
                     Step(
-                        press(*layout.CONFIRM), pause=3.0, only_on=frozenset({"prompt:power_gain"})
+                        self._hud_press(*layout.CONFIRM),
+                        pause=3.0,
+                        only_on=frozenset({"prompt:power_gain"}),
                     ),
                 ]
             case AckMatView():
-                return [Step(press(*layout.MAT_BUTTON), expect=frozenset({"mat"}), pause=2.0)]
+                return [
+                    Step(self._hud_press(*layout.MAT_BUTTON), expect=frozenset({"mat"}), pause=2.0)
+                ]
             case AckSkip():
                 return self._plan(io, state, SkipPower())
         raise UnsupportedError(type(move).__name__)
@@ -383,18 +387,17 @@ class WingspanExecutor:
         # 餌箱の最後の 1 個を取って、まだ取る餌が残るときは、アプリは自動では振り直さない。振り直しを押す(実機 2026-12-15)。
         # 出る目はアプリの乱数。次の読み取りで、画面の目に置き換わる
         if len(dice) == 1 and isinstance(task, GainFoodTask) and task.remaining > 1:
-            steps.append(Step(press(*layout.REROLL), pause=3.0))
+            steps.append(Step(self._hud_press(*layout.REROLL), pause=3.0))
         # 最後の 1 個を取ったら確定。ただし、札を捨てて餌を足せるとき(変換)は、変換の決定(Decline)が確定を担う
         if (
             isinstance(task, GainFoodTask)
             and task.remaining == 1
             and not (task.convert and board.hand)
         ):
-            steps.append(Step(press(*layout.CONFIRM), pause=2.0))
+            steps.append(Step(self._hud_press(*layout.CONFIRM), pause=2.0))
         return steps
 
-    @staticmethod
-    def _lay_egg(state: WingspanState, at: Placement) -> list[Step]:
+    def _lay_egg(self, state: WingspanState, at: Placement) -> list[Step]:
         x0, y0, x1, y1 = layout.card_rect(at.habitat, at.index)
         steps = [Step(press((x0 + x1) // 2, (y0 + y1) // 2), pause=1.2)]
         task = state.queue[0] if state.queue else None
@@ -405,7 +408,7 @@ class WingspanExecutor:
             and task.remaining == 1
             and not (task.bonus and sum(board.food) > 0)
         ):
-            steps.append(Step(press(*layout.CONFIRM), pause=2.0))
+            steps.append(Step(self._hud_press(*layout.CONFIRM), pause=2.0))
         return steps
 
     @staticmethod
@@ -429,7 +432,7 @@ class WingspanExecutor:
         self._bonus_picked = True
         return [
             Step(press(*layout.BONUS_PICK), pause=1.5),
-            Step(press(*layout.CONFIRM), pause=2.0),
+            Step(self._hud_press(*layout.CONFIRM), pause=2.0),
         ]
 
     def _deck_press(self, io: GameIo) -> list[Step]:
@@ -454,8 +457,7 @@ class WingspanExecutor:
         if not draw_spread_visible(io.capture().image):
             raise UnsupportedError("draw_spread_hidden")
 
-    @staticmethod
-    def _confirm_draw(state: WingspanState) -> list[Step]:
+    def _confirm_draw(self, state: WingspanState) -> list[Step]:
         """札を引く: 最後の 1 枚で、卵を捨てて札を足せる(変換)ときは確定しない。まだ引く札が残るときも確定しない。"""
         task = state.queue[0] if state.queue else None
         board = state.players[state.to_move]
@@ -463,7 +465,7 @@ class WingspanExecutor:
             has_egg = any(board.bird_at(p).eggs > 0 for p in board.placements())
             if task.remaining > 1 or (task.bonus and has_egg):
                 return []
-        return [Step(press(*layout.CONFIRM), pause=2.0)]
+        return [Step(self._hud_press(*layout.CONFIRM), pause=2.0)]
 
     def _use_power(self, io: GameIo, state: WingspanState) -> list[Step]:
         power = pending_power(state, self._table)
@@ -493,7 +495,7 @@ class WingspanExecutor:
         return [
             Step(press(die.x, die.y), pause=1.5, require=asked, skip_if=selected),
             Step(self._hud_press(*power_panel.KEEP_BOX), pause=1.0, require=asked, skip_if=checked),
-            Step(press(*layout.CONFIRM), pause=2.0, require=asked, needs=chosen),
+            Step(self._hud_press(*layout.CONFIRM), pause=2.0, require=asked, needs=chosen),
         ]
 
     def _tuck_card(self, state: WingspanState, card: str) -> list[Step]:
@@ -513,7 +515,7 @@ class WingspanExecutor:
 
         return [
             Step(drag(start, power_panel.TUCK_SLOT), pause=2.0),
-            Step(press(*layout.CONFIRM), pause=2.0, needs=placed),
+            Step(self._hud_press(*layout.CONFIRM), pause=2.0, needs=placed),
         ]
 
     @staticmethod
@@ -560,8 +562,7 @@ class WingspanExecutor:
                 return True
         return False
 
-    @staticmethod
-    def _keep_setup(state: WingspanState, move: KeepSetup) -> list[Step]:
+    def _keep_setup(self, state: WingspanState, move: KeepSetup) -> list[Step]:
         """初期選択: 鳥(左からの位置)と餌を押し、確定。続くボーナスの画面で、左の札を選んで確定する。"""
         board = state.players[state.to_move]
         if len(move.birds) + len(move.foods) != 5:
@@ -576,12 +577,12 @@ class WingspanExecutor:
             steps.append(Step(press(layout.SETUP_CARD_X[index], layout.SETUP_CARD_Y), pause=0.8))
         for food in move.foods:
             x = layout.SETUP_FOOD_X[layout.FOOD_ORDER_ON_SCREEN.index(food.value)]
-            steps.append(Step(press(x, layout.SETUP_FOOD_Y), pause=0.8))
+            steps.append(Step(self._hud_press(x, layout.SETUP_FOOD_Y), pause=0.8))
         bonus = frozenset({"setup:bonus"})
-        steps.append(Step(press(*layout.CONFIRM), expect=bonus, pause=2.5))
+        steps.append(Step(self._hud_press(*layout.CONFIRM), expect=bonus, pause=2.5))
         index = board.bonus.index(move.bonus)
         steps.append(Step(press(layout.SETUP_BONUS_X[index], layout.SETUP_BONUS_Y), pause=1.0))
-        steps.append(Step(press(*layout.CONFIRM), pause=4.0))
+        steps.append(Step(self._hud_press(*layout.CONFIRM), pause=4.0))
         return steps
 
     def _play_bird(self, state: WingspanState, move: PlayBird) -> list[Step]:
@@ -604,7 +605,9 @@ class WingspanExecutor:
             steps.append(retry)
             # 生息地が 1 つの札でも、置く生息地を聞かれることがある(実機)。置いた先に✓が付いているので、確定だけで進む
             asked = frozenset({f"prompt:{PromptKind.CHOOSE_HABITAT.value}"})
-            steps.append(Step(press(*layout.CONFIRM), only_on=asked, expect=pay, pause=2.0))
+            steps.append(
+                Step(self._hud_press(*layout.CONFIRM), only_on=asked, expect=pay, pause=2.0)
+            )
         else:
             choose = frozenset({f"prompt:{PromptKind.CHOOSE_HABITAT.value}"})
             if len(options) != 2:
@@ -615,21 +618,21 @@ class WingspanExecutor:
             steps.append(
                 Step(self._hud_press(x, layout.HABITAT_CHOICE_Y), pause=1.0, require=choose)
             )
-            steps.append(Step(press(*layout.CONFIRM), expect=pay, pause=2.0))
+            steps.append(Step(self._hud_press(*layout.CONFIRM), expect=pay, pause=2.0))
         steps.append(Step(self._hud_press(*layout.PAY_CHANGE), pause=1.5, require=pay))
         for food, n in zip(FOODS, move.spend, strict=True):
             steps += [
                 Step(self._hud_press(*layout.pay_food_button(food.value)), pause=0.8)
                 for _ in range(n)
             ]
-        steps.append(Step(press(*layout.CONFIRM), pause=2.0))
+        steps.append(Step(self._hud_press(*layout.CONFIRM), pause=2.0))
         # 払い方の要約が出ていれば、もう一度確定する(出ていなければ、この入力は飛ばす)
-        steps.append(Step(press(*layout.CONFIRM), pause=2.0, only_on=pay))
+        steps.append(Step(self._hud_press(*layout.CONFIRM), pause=2.0, only_on=pay))
         if move.egg_from:
             eggs = frozenset({f"prompt:{PromptKind.PAY_EGGS.value}"})
             for k, at in enumerate(move.egg_from):
                 x0, y0, x1, y1 = layout.card_rect(at.habitat, at.index)
                 tap = press((x0 + x1) // 2, (y0 + y1) // 2)
                 steps.append(Step(tap, pause=1.2, require=eggs if k == 0 else None))
-            steps.append(Step(press(*layout.CONFIRM), pause=2.5))
+            steps.append(Step(self._hud_press(*layout.CONFIRM), pause=2.5))
         return steps
