@@ -12,7 +12,7 @@ import cv2
 import numpy as np
 import pytest
 
-from bglm.core.models import Frame, InputAction, Point, Tap, UiKind
+from bglm.core.models import Frame, InputAction, Point, Recognition, Tap, UiKind, UiState
 from bglm.core.protocols import GamePlugin
 from bglm.plugins.wingspan import SupportedStrategy, WingspanPlugin, create_plugin, resume_from_env
 from bglm.plugins.wingspan.logic.cards import default_table
@@ -290,6 +290,20 @@ def test_bootstrap_refuses_without_the_hand_size() -> None:
     rec = WingspanRecognizer(me=0, table=TABLE, read_lines=lambda *_: [], sleep=lambda _s: None)
     result = rec.observe(FakeIo(), None)
     assert result.ui.kind is UiKind.UNKNOWN and result.state is None
+
+
+def test_observe_retakes_an_unknown_screen_before_giving_up() -> None:
+    # 実機 2026-12-20: 手番開始のダイアログの出始めを読んで不明になり停止した。遷移中は撮り直して待つ
+    sleeps: list[float] = []
+    rec = WingspanRecognizer(me=0, table=TABLE, read_lines=lambda *_: [], sleep=sleeps.append)
+    rec.tracker.state = state_of()
+    unknown = Recognition[WingspanState](UiState(UiKind.UNKNOWN, "my_turn"), None, 0.3)
+    waiting = Recognition[WingspanState](UiState(UiKind.WAITING, "x"), None, 1.0)
+    answers = [unknown, unknown, waiting]
+    io = FakeIo()
+    rec.recognize = lambda *_: answers.pop(0)  # type: ignore[method-assign]
+    assert rec.observe(io, None).ui.kind is UiKind.WAITING
+    assert len(sleeps) == 2
 
 
 @needs_real

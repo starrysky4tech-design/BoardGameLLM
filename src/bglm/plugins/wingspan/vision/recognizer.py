@@ -69,6 +69,10 @@ from bglm.plugins.wingspan.vision.viewing import Viewing, opponent_is_playing, v
 LOW_CONFIDENCE = 0.3  # 照合で問題があったときの確信度(閾値未満)
 
 
+UNKNOWN_RETRIES = 2  # 不明な画面は、この回数まで撮り直してから不明と判定する
+UNKNOWN_RETRY_SEC = 1.5
+
+
 def _unknown(screen: str, *problems: str) -> Recognition[WingspanState]:
     return Recognition(UiState(UiKind.UNKNOWN, screen), None, 0.0, problems)
 
@@ -303,6 +307,13 @@ class WingspanRecognizer:
             result = self._bootstrap(io)
         else:
             result = self.recognize(io.capture().image, tracked)
+            for _ in range(UNKNOWN_RETRIES):
+                if result.ui.kind is not UiKind.UNKNOWN:
+                    break
+                # ダイアログの出始め・消え際などの遷移中は読めない(実機 2026-12-20: 手番開始のダイアログの出始めで停止)。
+                # 入力は送らず、撮り直して落ち着くのを待つ。ずっと不明なら、そのまま不明を返す(呼び出し側が止める)
+                self._sleep(UNKNOWN_RETRY_SEC)
+                result = self.recognize(io.capture().image, tracked)
         if result.state is not None:
             self._tracker.state = result.state
         return result
