@@ -124,6 +124,24 @@ HandReader = Callable[
 ]  # 手札(ボーナスを含む)の札名を左から読む
 
 
+def _hand_matches(tracked: tuple[str, ...], actual: tuple[str, ...]) -> bool:
+    """追跡の手札と、読んだ手札が両立するか。追跡の「不明な札」は、実際に読めた札のどれでもありうる。
+
+    枚数が同じで、追跡で名前が分かる札は実際の手札に全て読め、余った札は追跡の不明な札の分(実機 2026-12-20: 追跡は
+    [アレチノスリ, ?]、実際は [アレチノスリ, アメリカヨタカ]で、一致と判定できずに停止した)。
+    """
+    if len(tracked) != len(actual):
+        return False
+    rest = [c for c in actual if c != UNKNOWN_CARD]
+    for card in (c for c in tracked if c != UNKNOWN_CARD):
+        if card not in rest:
+            return False  # 追跡で名前の分かる札が、実際の手札に読めない
+        rest.remove(card)
+    return len(rest) <= sum(
+        c == UNKNOWN_CARD for c in tracked
+    )  # 余った読めた札は、追跡の不明な札の分だけ
+
+
 class WingspanExecutor:
     def __init__(
         self,
@@ -235,8 +253,7 @@ class WingspanExecutor:
         if read is None:
             return ExecutionResult(False, "hand_zoom_stuck")
         actual = tuple(read[len(board.bonus) :])
-        known = tuple(c for c in actual if c != UNKNOWN_CARD)
-        if sorted(known) != sorted(c for c in board.hand if c != UNKNOWN_CARD):
+        if not _hand_matches(board.hand, actual):
             return ExecutionResult(False, f"hand_mismatch:{actual}")
         # 読めない札(鳥の表に無い札)があっても、出す札がちょうど 1 枚読めていれば、その位置は確か(他の札は押さない)
         if UNKNOWN_CARD in actual and actual.count(move.card) != 1:

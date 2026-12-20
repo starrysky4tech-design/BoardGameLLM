@@ -605,6 +605,16 @@ def test_play_bird_stops_when_the_played_card_cannot_be_found_among_unreadable_c
     assert io.actions == []
 
 
+def test_play_bird_accepts_a_card_the_tracker_could_not_read() -> None:
+    # 実機 2026-12-20: 追跡は [アレチノスリ, ?]、実際は [アレチノスリ, アメリカヨタカ](表にある札)。読めた札なので続ける
+    mine = board(hand=("ミサゴ", "?"), bonus=("草原管理者",), food=(0, 0, 3, 0, 0))
+    move = PlayBird("ミサゴ", W, (0, 0, 1, 0, 0))
+    io = FakeIo()
+    names = ["mat", "prompt:pay_food", "prompt:pay_food", "prompt:pay_food", "prompt:pay_food"]
+    actual = ["草原管理者", "ミサゴ", "コマツグミ"]
+    assert executor(names, hand=actual).execute(io, state_with(mine), move).success
+
+
 def test_play_bird_stops_when_the_hand_does_not_match() -> None:
     state = state_of()
     move = PlayBird("コマツグミ", F, (1, 0, 0, 0, 0))
