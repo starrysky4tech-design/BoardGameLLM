@@ -348,7 +348,10 @@ class WingspanExecutor:
                 if bonus is not None:
                     return bonus
                 steps = self._deck_press(io)
-                return steps + self._confirm_draw(state)
+                confirm = self._confirm_draw(state)
+                if not steps:
+                    confirm += self._deck_second_stage()
+                return steps + confirm
             case Reroll():
                 return [Step(self._hud_press(*layout.REROLL), pause=3.0)]
             case Decline():
@@ -488,6 +491,34 @@ class WingspanExecutor:
         if self._screen(io) == "prompt:draw_deck":
             return []
         raise UnsupportedError("draw_spread_hidden")
+
+    def _deck_second_stage(self) -> list[Step]:
+        """「全てのプレイヤーは山札から引く」は、確定の後に、山札を押して確定する案内が続くことがある(実機 2026-12-22)。
+
+        確定だけでは引けず、続きの案内(山札が出る)で押して初めて引ける。続きが出ていなければ何も押さない。
+        続きを同じ手の中で済ませないと、追跡は引いたと数え、次の手でもう 1 枚数えて、手札が実際より増える。
+        """
+        pressed = [False]
+
+        def deck_missing(image: Image) -> bool:
+            pressed[0] = draw_deck_visible(image)
+            return not pressed[0]
+
+        asked = frozenset({"prompt:draw_deck"})
+        return [
+            Step(
+                press(*layout.DRAW_DECK),
+                pause=DECK_ANIMATION_SEC,
+                only_on=asked,
+                skip_if=deck_missing,
+            ),
+            Step(
+                self._hud_press(*layout.CONFIRM),
+                pause=2.0,
+                only_on=asked,
+                skip_if=lambda _image: not pressed[0],
+            ),
+        ]
 
     @staticmethod
     def _require_draw_spread(io: GameIo) -> None:

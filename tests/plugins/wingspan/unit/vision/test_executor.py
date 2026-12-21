@@ -277,6 +277,32 @@ def test_power_prompt_that_draws_for_everyone_only_confirms() -> None:
     assert result.success and len(io.actions) == 1 and is_press(io.actions[0], *layout.CONFIRM)
 
 
+class StagedIo(FakeIo):
+    """最初の入力の後で、画面が次の案内に変わる偽の端末。"""
+
+    def __init__(self, first: np.ndarray, then: np.ndarray) -> None:
+        super().__init__(first)
+        self._then = then
+
+    def perform(self, action: InputAction) -> None:
+        super().perform(action)
+        self.image = self._then
+
+
+@needs_real
+def test_power_prompt_that_draws_for_everyone_continues_to_the_deck_stage() -> None:
+    # 実機 2026-12-22: 513 の確定の後に、516 の案内(山札を押して確定)が続く。同じ手の中で済ませる
+    io = StagedIo(
+        cv2.imread(str(DATA / "513_draw_deck_power_prompt.png")),
+        cv2.imread(str(DATA / "516_draw_deck_only.png")),
+    )
+    result = executor(["prompt:draw_deck"]).execute(io, state_of(queue=(DrawTask(1),)), TakeDeck())
+    assert result.success and len(io.actions) == 3
+    assert is_press(io.actions[0], *layout.CONFIRM)
+    assert is_press(io.actions[1], *layout.DRAW_DECK)
+    assert is_press(io.actions[2], *layout.CONFIRM)
+
+
 def test_panel_die_positions_split_the_panel_width_by_count() -> None:
     # 実測(RESULT.md §13): 1 個 1775、2 個 1665 / 1897(間隔 232)、5 個 1591 / 1684 / 1775 / 1868 / 1961(間隔 92)
     assert layout.panel_die(0, 1) == (1777, 980)
