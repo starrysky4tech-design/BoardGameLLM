@@ -166,7 +166,7 @@ scripts/
 │   ├── observe.py          # 入力を送らず画面を保存する(--game で指定)
 │   ├── record_session.py   # 人が遊んでいる間の画面の記録(素材集め)
 │   └── step_once.py        # 実機で1手だけ、認識 → 思考 → 操作(--game で指定。GamePlugin の形のゲーム)
-└── <game>/                 # そのゲーム専用(kahuna: 認識素材の収集・テンプレート作成など。coltexpress: テンプレート作成、評価セットでの認識の採点、自己対戦による方針の比較、画面の撮影、対局の開始(`start_game.py`)と終局後の後始末(`finish_game.py`、画面送りは `flow.py`))
+└── <game>/                 # そのゲーム専用(kahuna: 認識素材の収集・テンプレート作成など。coltexpress: テンプレート作成、評価セットでの認識の採点、自己対戦による方針の比較、画面の撮影、対局の開始(`start_game.py`)と終局後の後始末(`finish_game.py`、画面送りは `flow.py`)。wingspan: 対局の開始(`start_game.py`)と終局後の得点の記録(`finish_game.py`)、画面の撮影(`shot.py`)と切り出し(`crop.py`)、評価セットでの認識の採点、テンプレート作成(桁・肖像の印)、模擬の端末への故障の混入による停止理由の集計(`fault_injection.py`))
     └── step_hooks.py       # step_once へのゲーム固有の差し込み(任意。kahuna: 引く操作が残っている印、hive: 初期状態から読む)
 ```
 
@@ -188,18 +188,19 @@ scripts/
 |---|---|
 | `cli/main.py` | CLIの入口 |
 | `cli/wiring.py` | CLI の部品の組み立て(実機・ファイル・コンソールとの接続。`execute_run` は取得元と入力先を引数で受け取る) |
-| `application/runner.py` | `AgentRunner` |
+| `application/runner.py` | `AgentRunner`(止まる理由の詳細の記録、失敗した手の回復と回復の記録) |
 | `application/safety.py` | `SafetyGuard` |
 | `application/game_io.py` | `GameIo` の実行用とリプレイ用 |
 | `application/serialization.py` | 手・盤面・認識結果をログに保存する形へ変換する |
 | `application/replay.py` | `Replayer` |
+| `application/resume.py` | 止まった実行の続きから、同じ対局を動かす(途中再開)。`snapshot.py` の直前の状態を読み戻す。再開した実行は完走の数に入れない |
 | `application/snapshot.py` | 認識の直前の状態の保存と読み戻し(`bglm` のクラスだけを作る) |
 | `application/evaluation.py` | `EvalHarness` |
 | `application/registry.py` | `PluginRegistry` |
 | `application/dataset.py` | `DatasetBuilder` |
 | `application/diagnosis.py` | 停止した画面の分類 |
-| `core/models.py` | `Frame`、`InputAction`、`Recognition`、`StepRecord` など |
-| `core/protocols.py` | `ScreenSource`、`InputDriver`、`GamePlugin` など |
+| `core/models.py` | `Frame`、`InputAction`、`Recognition`、`StepRecord`、`RunSummary`(`resumed_from`、`recoveries`)など |
+| `core/protocols.py` | `ScreenSource`、`InputDriver`、`GamePlugin`、`RecoverableExecutor`(失敗した手の後に盤を戻せる executor)など |
 | `core/errors.py` | 例外の定義 |
 | `core/config.py` | 設定のモデル |
 | `infrastructure/pc_window.py` | PC用の `ScreenSource` と `InputDriver` |
