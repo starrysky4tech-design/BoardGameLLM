@@ -46,3 +46,12 @@ def test_real_screens_badges(
 ) -> None:
     image = cv2.imread(str(DATA / f"{name}.png"))
     assert read_badge(image, habitat, column) == expected
+
+
+@needs_real
+def test_cached_badge_count_is_read_from_a_second_shape_of_one() -> None:
+    # 蓄えた餌のバッジの「1」は、差し込みのバッジの「1」と形が違い、類似度 0.52 で読めずに停止した(実機 2026-12-21)。
+    # 画面(463): 森の 4 羽目(ドングリキツツキ)の右下に、種を蓄えた印「1」。3 羽目は差し込み 2
+    image = cv2.imread(str(DATA / "463_cached1_forest4.png"))
+    assert read_badge(image, F, 3) == Badge(BadgeKind.CACHED, 1)
+    assert read_badge(image, F, 2) == Badge(BadgeKind.TUCKED, 2)
