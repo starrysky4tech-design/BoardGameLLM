@@ -159,6 +159,7 @@ class StepRecord:
     predicted_diff: dict | None # 予測盤面と実際の盤面の差異(F3)
     screen_changed: bool
     elapsed_ms: dict[str, int] # capture / recognize / think / act の所要時間
+    detail: str | None       # 手を実行できなかった・止めたときの理由(executor の reason、認識の問題)
 
 @dataclass
 class RunSummary:
@@ -170,6 +171,9 @@ class RunSummary:
     stop_reason: StopReason
     result: str | None       # "win" | "lose" | "draw" | None
     steps: int
+    detail: str | None       # 止まった理由の詳細(StopReason は粗いので、その中身)
+    resumed_from: str | None # 途中再開した実行の run_id(完走の数には入れない)
+    recoveries: list[dict]   # 止まらずに回復した失敗の記録(手の番号、手、理由、種類)
 ```
 
 ### Kahunaのモデル
@@ -591,6 +595,8 @@ class MoveExecutor(Protocol[S, M]):
 
 途中の画面が想定と違えば、それ以上の操作を送らず `ExecutionResult` で失敗を返す。
 
+入力の途中で失敗した手の後に盤を戻せる executor は、`RecoverableExecutor.recover(io, result) -> bool` も実装する。戻すのは、画面で取り消せると確かめられたときだけ。戻せたら True、戻せない(その画面から先を読んで続ける)ならそのまま True、状態が分からず先へ進めないなら False(実行ループが止まる)。
+
 ### AgentRunner / SafetyGuard
 
 **責務**:
@@ -613,6 +619,12 @@ class SafetyGuard:
 - 画面が変わらなかった連続回数が `unchanged_limit`(既定2)に達したら `NO_SCREEN_CHANGE`。1回目は同じ手をやり直す
 - 止めるときは、原因の画像と認識結果の重ね描きを `StepRecord` として保存し、操作は送らない
 - `Strategy` が合法手以外を返したら、停止ではなくバグとして例外にする
+- **失敗の回復**(`RunnerConfig.recovery_limit` 回まで。既定 0 = 回復せず止める。詳細な表は Wingspan の `.steering/20261112-phase-wingspan/02_DESIGN.md`「失敗の回復」):
+  - 失敗は 3 種類に分ける。入力前の失敗は画面を読み直して同じ手をやり直す。入力途中の失敗は読み直して続ける。認識の失敗は待って撮り直す
+  - 連続の失敗が `recovery_limit` を超えたら停止する(理由は `detail`)。手が 1 つ成功したら、失敗の数と外した手を忘れる
+  - 失敗は手の種類で数える。2 回続いたらその種類を候補から外し(入力途中の失敗は、取り消せるときだけ取り消してから)、候補が尽きたら停止する
+  - 回復中も、確認できた画面でしか入力を送らない。取り消しは、取り消しの印が見えているときだけ押す
+  - 回復は `run.json` の `recoveries` に記録する。回復処理の弱点は `scripts/wingspan/fault_injection.py`(模擬の端末に誤読・画面の遅れ・実行の失敗を混ぜて、停止理由を集計する)で、実機の前に洗い出す
 - `RunSink`(ログの書き込み先)は `core` の Protocol で、`RunLogger` がそれを満たす。`application` は `infrastructure` に依存しない
 
 **依存関係**: `ScreenSource`、`InputDriver`、`ChangeDetector`、`GamePlugin`、`RunLogger`
@@ -622,6 +634,7 @@ class SafetyGuard:
 **責務**:
 - `RunLogger`: 各手の `StepRecord` と画像を保存する(F6)
 - `Replayer`: 保存した画像から認識〜思考を再実行する。入力は行わない。手ごとに、認識を呼ぶ直前の状態(直前の局面、プラグインの記憶、思考の乱数の位置)を読み戻すので、途中の手だけでも再現できる。認識と実行の間で記憶を持つプラグインは `ReplayablePlugin` を実装する
+- 途中再開(`application/resume.py`): 止まった実行の最後の保存状態(手ごとの「認識を呼ぶ直前の状態」)から、同じ対局を続ける。続きの最初の観測は画面から読み直す。再開した実行は完走の数に入れない
 - `EvalHarness`: 評価セットで認識の正答率を計測し、誤認識の画面を評価セットへ追加する
 
 ```python
@@ -961,6 +974,7 @@ bglm capture --game kahuna                  # 画面取得と入力の疎通確�
 bglm eval --game kahuna                     # 認識の正答率を計測
 bglm eval add <run_id> <step>               # 誤認識の画面を評価セットへ追加
 bglm replay <run_id> [--step N]             # ログから認識〜思考を再実行
+bglm run --game wingspan --mode auto --resume <run_id>   # 止まった実行の保存状態から、同じ対局を続ける
 bglm diagnose <画像 | run_id> [--game G]    # 停止した画面をVLMで分類
 ```
 
@@ -975,7 +989,7 @@ bglm diagnose <画像 | run_id> [--game G]    # 停止した画面をVLMで分�
 
 ```text
 <実行ログのルート>/<run_id>/
-├── run.json                  # RunSummary
+├── run.json                  # RunSummary(detail、resumed_from、recoveries を含む)
 └── steps/
     └── 000001/
         ├── frame_01.png      # 取得した画像。1手に複数枚あり得る
@@ -1019,6 +1033,7 @@ bglm diagnose <画像 | run_id> [--game G]    # 停止した画面をVLMで分�
 | 同一状態の繰り返し上限 | 3回(仮) | 同じ手の空振りを早く止めるため |
 | 待機の上限 | 300秒(仮) | 相手の手番の所要時間を計測して調整 |
 | 待機中の取り直しの間隔 | 2秒(仮) | 相手の手番の演出の長さを計測して調整 |
+| 失敗から回復を試みる回数の上限(`recovery_limit`) | 0(Wingspan は 3。0〜10) | 同じ手のやり直しと、取り消し・手の入れ替えを一巡できる最小の回数(仮) |
 | 画面が変わらない回数の上限 | 2回 | 1回だけやり直し、それでも変わらなければ停止する(エラーハンドリングの方針) |
 | 緊急停止キー | F12 | 設定で変えられる。ゲーム側のキー割り当てと衝突したら変える |
 | 思考時間の上限 | `docs/01` の非機能要件に従う | `docs/01` が正本 |
@@ -1045,7 +1060,7 @@ bglm diagnose <画像 | run_id> [--game G]    # 停止した画面をVLMで分�
 
 ## エラーハンドリング
 
-**基本方針**: 自動プレイ中に判断できないことが起きたら、推測で操作せず止める。再開はセーブからの手動で行う。
+**基本方針**: 自動プレイ中に判断できないことが起きたら、推測で操作せず止める。盤面が壊れていない失敗は、確認できた範囲で回復して続ける。止まった後は、原因を直してから `--resume` で同じ対局を続けられる。
 
 | エラー種別 | 処理 | ユーザーへの表示 |
 |---|---|---|
@@ -1056,6 +1071,7 @@ bglm diagnose <画像 | run_id> [--game G]    # 停止した画面をVLMで分�
 | 画面変化なし | 1回だけ操作をやり直し、変わらなければ停止する | 「操作が反映されませんでした」 |
 | 同一状態の繰り返し | 上限で停止する | 「同じ状態が繰り返されています」 |
 | 合法手なし | 手番を終える操作が無ければ停止する | 「合法手がありません」 |
+| 実行の失敗(手を実行できない、画面を読めない) | `recovery_limit` の回数まで、やり直し・取り消し・手の入れ替えで回復する。超えたら停止する | ログのみ(停止時は `detail`) |
 | 予測との差異 | 停止せず記録し、読み直した盤面で続ける | ログのみ |
 | ウィンドウ消失、端末切断 | 停止する。端末の自動再接続はしない | 「画面を取得できません: <対象>」 |
 | VLMサーバ不通、応答不正 | その読み取り手段を失敗扱いにする。他に手段が無ければ低信頼度として停止する | 「VLMを利用できません」 |
