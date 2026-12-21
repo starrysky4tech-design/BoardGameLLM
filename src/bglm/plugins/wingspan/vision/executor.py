@@ -125,21 +125,22 @@ HandReader = Callable[
 
 
 def _hand_matches(tracked: tuple[str, ...], actual: tuple[str, ...]) -> bool:
-    """追跡の手札と、読んだ手札が両立するか。追跡の「不明な札」は、実際に読めた札のどれでもありうる。
+    """追跡の手札と、読んだ手札が両立するか。不明な札(追跡の?、読めなかった?)は、どの札でもありうる。
 
-    枚数が同じで、追跡で名前が分かる札は実際の手札に全て読め、余った札は追跡の不明な札の分(実機 2026-12-20: 追跡は
-    [アレチノスリ, ?]、実際は [アレチノスリ, アメリカヨタカ]で、一致と判定できずに停止した)。
+    枚数が同じで、追跡で名前が分かるのに読めた札に無いものは、実際に読めなかった札の分まで許す。余った読めた札は、追跡の
+    不明な札の分まで許す(実機 2026-12-20: 追跡は [アレチノスリ, ?]、実際は [アレチノスリ, アメリカヨタカ]。12-21: 追跡の
+    カオグロアメリカムシクイは、実際は表に無いカタジロアメリカムシクイで読めなかった)。出す札の位置は別に確かめる。
     """
     if len(tracked) != len(actual):
         return False
     rest = [c for c in actual if c != UNKNOWN_CARD]
+    missing = 0
     for card in (c for c in tracked if c != UNKNOWN_CARD):
-        if card not in rest:
-            return False  # 追跡で名前の分かる札が、実際の手札に読めない
-        rest.remove(card)
-    return len(rest) <= sum(
-        c == UNKNOWN_CARD for c in tracked
-    )  # 余った読めた札は、追跡の不明な札の分だけ
+        if card in rest:
+            rest.remove(card)
+        else:
+            missing += 1
+    return missing <= actual.count(UNKNOWN_CARD) and len(rest) <= tracked.count(UNKNOWN_CARD)
 
 
 class WingspanExecutor:

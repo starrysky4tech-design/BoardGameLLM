@@ -601,7 +601,7 @@ def test_play_bird_stops_when_the_played_card_cannot_be_found_among_unreadable_c
     result = executor(["mat"], hand=["草原管理者", unknown, unknown]).execute(
         io, state_with(mine), move
     )
-    assert not result.success and (result.reason or "").startswith("hand_mismatch")
+    assert not result.success and (result.reason or "").startswith("hand_unreadable")
     assert io.actions == []
 
 
@@ -613,6 +613,19 @@ def test_play_bird_accepts_a_card_the_tracker_could_not_read() -> None:
     names = ["mat", "prompt:pay_food", "prompt:pay_food", "prompt:pay_food", "prompt:pay_food"]
     actual = ["草原管理者", "ミサゴ", "コマツグミ"]
     assert executor(names, hand=actual).execute(io, state_with(mine), move).success
+
+
+def test_play_bird_accepts_a_tracked_card_that_could_not_be_read_now() -> None:
+    # 実機 2026-12-21: 追跡は カオグロアメリカムシクイ、実際は表に無い別の札(読めない)。出す札は 1 枚読めているので続ける
+    mine = board(hand=("ミサゴ", "コマツグミ"), bonus=("草原管理者",), food=(0, 0, 3, 0, 0))
+    move = PlayBird("ミサゴ", W, (0, 0, 1, 0, 0))
+    io = FakeIo()
+    names = ["mat", "prompt:pay_food", "prompt:pay_food", "prompt:pay_food", "prompt:pay_food"]
+    assert (
+        executor(names, hand=["草原管理者", "ミサゴ", "?"])
+        .execute(io, state_with(mine), move)
+        .success
+    )
 
 
 def test_play_bird_stops_when_the_hand_does_not_match() -> None:

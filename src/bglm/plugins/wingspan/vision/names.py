@@ -22,7 +22,7 @@ _CONFUSABLE = str.maketrans(
 _SMALL_KANA = str.maketrans("ャュョッァィゥェォ", "ヤユヨツアイウエオ")
 _IGNORED = re.compile(r"[\s・･.\-‐‑–—_'’`´,，、。:：;；()（）\[\]「」]")
 
-MIN_SCORE = 0.82  # これ未満の類似度は、別の札(または読み誤り)として扱う
+MIN_SCORE = 0.85  # これ未満の類似度は、別の札(または読み誤り)として扱う
 MIN_MARGIN = 0.08  # 1 位と 2 位の差がこれ未満なら、どちらか決められない
 
 
