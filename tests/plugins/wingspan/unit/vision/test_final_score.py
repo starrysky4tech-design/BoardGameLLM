@@ -30,6 +30,10 @@ def test_total_is_the_rightmost_number() -> None:
     assert parse_total(lines(("17", 1168), ("52", 1532))) == 52
 
 
+def test_total_ignores_the_feather_mark_after_the_number() -> None:
+    assert parse_total(lines(("60》", 1673))) == 60
+
+
 def test_total_ignores_the_animation_increment() -> None:
     assert parse_total(lines(("+13", 915))) is None
 
@@ -37,6 +41,11 @@ def test_total_ignores_the_animation_increment() -> None:
 def test_items_split_merged_zero_cards() -> None:
     read = lines(("27", 829), ("0", 1039), ("18", 1172), ("18", 1423), ("00", 1568))
     assert parse_items(read, 63) == (27, 0, 18, 18, 0, 0)
+
+
+def test_items_split_a_zero_card_merged_with_the_next_card() -> None:
+    read = lines(("28", 842), ("0", 1068), ("15", 1185), ("15", 1400), ("02", 1530))
+    assert parse_items(read, 60) == (28, 0, 15, 15, 0, 2)
 
 
 @pytest.mark.parametrize(
@@ -80,3 +89,14 @@ def test_real_final_screen_with_details() -> None:
 @pytest.mark.parametrize("name", ["175_final_1", "175_final_2"])
 def test_real_animation_is_not_read(name: str) -> None:
     assert read_final_score(cv2.imread(str(DATA / f"{name}.png"))) is None
+
+
+@needs_images
+def test_real_final_screen_with_feather_mark_and_merged_cards() -> None:
+    """総得点の横の羽根の飾り(「60》」)と、0 と 2 の札のまとまり(「02」)がある画面。"""
+    assert read_final_score(cv2.imread(str(DATA / "464_final_feather.png"))) == FinalScore(
+        ScoreRow(51, None), ScoreRow(60, None)
+    )
+    assert read_final_score(cv2.imread(str(DATA / "464_final_detail_feather.png"))) == FinalScore(
+        ScoreRow(51, (20, 4, 12, 11, 1, 3)), ScoreRow(60, (28, 0, 15, 15, 0, 2))
+    )

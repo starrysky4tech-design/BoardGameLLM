@@ -3,10 +3,12 @@
 事実(RESULT.md §10、§22):
 - 2 人戦は 2 行。**行の並びは対局ごとに入れ替わる**ので、アイコンの色で自分の行を決める(自分は水色の鳥)
 - 内訳は左から 鳥、ボーナス、目的、卵、蓄えた餌、差し込んだ札。合計は総得点と一致する
-- 隣り合う 0 の札は、OCR が「00」とまとめて返すことがある
+- 隣り合う 0 の札は、OCR が「00」「02」のように次の札とまとめて返すことがある(先頭の 0 は 1 枚ずつの 0 点)
+- 総得点の右の羽根の飾りは、OCR が「》」として後ろに付けることがある
 読めないとき、内訳の合計が総得点と合わないときは None(推測で埋めない)。
 """
 
+import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
@@ -28,6 +30,10 @@ MINE_MIN_SAT = 100
 MINE_MIN_VAL = 150
 MINE_MIN_PIXELS = 400
 OTHER_MAX_RATIO = 0.2
+
+_TOTAL = re.compile(
+    r"(\d+)\D{0,2}"
+)  # 数字の後ろの飾りの記号は無視する。先頭が数字でない「+13」は対象外
 
 Box = tuple[int, int, int, int]
 Reader = Callable[[Image, Box], list[RawLine]]
@@ -73,10 +79,12 @@ def my_row(image: Image) -> int | None:
 
 def parse_total(lines: Sequence[RawLine]) -> int | None:
     """行の中で、いちばん右の数字が総得点。演出中の「+13」は読まない。"""
-    numbers = [line for line in lines if line.text.isdecimal()]
-    if not numbers:
+    numbers = [(line, _TOTAL.fullmatch(line.text)) for line in lines]
+    found = [(line, match) for line, match in numbers if match is not None]
+    if not found:
         return None
-    return int(max(numbers, key=lambda line: line.x).text)
+    line, match = max(found, key=lambda pair: pair[0].x)
+    return int(match.group(1))
 
 
 def parse_items(lines: Sequence[RawLine], total: int) -> tuple[int, ...] | None:
@@ -84,10 +92,13 @@ def parse_items(lines: Sequence[RawLine], total: int) -> tuple[int, ...] | None:
     for line in sorted(lines, key=lambda line: line.x):
         if not line.text.isdecimal():
             return None
-        if len(line.text) > 1 and set(line.text) == {"0"}:
-            values.extend([0] * len(line.text))  # 「00」という点は無い。0 の札が並んだもの
-        else:
-            values.append(int(line.text))
+        text = line.text
+        zeros = len(text) - len(text.lstrip("0"))
+        if len(text) > 1 and zeros:
+            values.extend([0] * zeros)  # 先頭が 0 の 2 桁以上の点は無い。0 の札が並んだもの
+            text = text[zeros:]
+        if text:
+            values.append(int(text))
     if len(values) != len(ITEMS) or sum(values) != total:
         return None
     return tuple(values)
