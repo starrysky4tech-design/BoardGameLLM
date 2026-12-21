@@ -43,6 +43,15 @@ def test_a_name_missing_a_prefix_is_a_different_card() -> None:
     assert match_name("ウタスズメ。", NAMES) is None
 
 
+def test_a_longer_name_that_contains_a_table_name_is_not_forced_onto_it() -> None:
+    # 実機 2026-12-22: 手札の「ニシアメリカフクロウ」(表に無い)を「アメリカフクロウ」(類似度 0.89)に当てはめた
+    assert match_name("ニシアメリカフクロウ", ["アメリカフクロウ", "コマツグミ"]) is None
+    assert match_name("アメリカフクロウ", ["アメリカフクロウ", "ニシアメリカフクロウ"]) is not None
+    assert (
+        match_name("ニシアメリカフクロウ", ["アメリカフクロウ", "ニシアメリカフクロウ"]) is not None
+    )
+
+
 def test_a_card_missing_from_the_table_is_not_forced_onto_a_two_letter_neighbour() -> None:
     # 実機 2026-12-21: 表に無い「カタジロアメリカムシクイ」を、表の「カオグロアメリカムシクイ」(類似度 0.83)に当てはめて停止した
     assert match_name("カタジロアメリカムシクイ", NAMES) is None

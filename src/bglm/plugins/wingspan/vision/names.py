@@ -39,10 +39,23 @@ def similarity(a: str, b: str) -> float:
     return SequenceMatcher(None, fold(a), fold(b)).ratio()
 
 
+_KATAKANA = re.compile(r"[ァ-ヺ]")  # 長音「ー」は含めない
+
+
 def _is_truncation(text: str, name: str) -> bool:
-    """読んだ文字列が、表の名前の一部(2 字以上欠けた部分)そのものなら、別の札の名前(例: ウタスズメ と ヒメウタスズメ)。"""
+    """読んだ文字列が、表の名前と別の札の名前なら True(表に無い札を、近い名前へ当てはめない)。
+
+    - 表の名前の一部(2 字以上欠けた部分)そのもの。例: ウタスズメ と ヒメウタスズメ
+    - 表の名前に、カタカナを 2 字以上足したもの。例: アメリカフクロウ と ニシアメリカフクロウ(実機 2026-12-22: 表に無い
+      後者を前者に当てはめ、コストの違う札を出そうとして止まった)。足したのが記号や 1 字なら、読み取りのごみとして許す
+      (実機: 「ハシビロガモト+」)
+    """
     read, full = fold(text), fold(name)
-    return read != full and read in full and len(full) - len(read) >= 2
+    if read == full:
+        return False
+    if read in full and len(full) - len(read) >= 2:
+        return True
+    return full in read and len(_KATAKANA.findall(read.replace(full, "", 1))) >= 2
 
 
 @dataclass(frozen=True)
