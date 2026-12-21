@@ -83,6 +83,34 @@ def draw_spread_visible(image: Image) -> bool:
     return _leather_fraction(image, DRAW_SPREAD) < DRAW_SPREAD_LEATHER_MAX
 
 
+REVEAL_TITLE_STRIP = (880, 200, 1800, 300)  # 能力で公開された札(中央の大きい札)の、題名の帯
+REVEAL_CARD_WIDTH = (200, 300)  # 大きい札 1 枚の幅(実測 253。2 枚が 921〜1174、1249〜1502)
+
+
+def revealed_card_centers(image: Image) -> list[int]:
+    """能力で公開された大きい札(「1枚カードを選ぶ」で中央に並ぶ)の、中心の x を左から返す。
+
+    札の題名の帯が紙の色で埋まっている範囲を、札 1 枚の幅のものだけ数える(文字で途切れるので隙間は埋める)。
+    トレイと山札が並ぶ標準の引く画面(`draw_spread_visible`)とは別の配置で、2 枚のときは札が中央寄りに出る(実機 2026-12-22)。
+    """
+    x0, y0, x1, y1 = REVEAL_TITLE_STRIP
+    hsv = cv2.cvtColor(image[y0:y1, x0:x1], cv2.COLOR_BGR2HSV)
+    hue, sat, val = hsv[..., 0], hsv[..., 1], hsv[..., 2]
+    paper = (val >= 170) & (sat <= 120) & (hue >= 10) & (hue <= 40)
+    column = (paper.mean(axis=0) > 0.5).astype(np.uint8).reshape(1, -1)
+    closed = cv2.morphologyEx(column, cv2.MORPH_CLOSE, np.ones((1, 40), np.uint8))[0]
+    centers: list[int] = []
+    start: int | None = None
+    for i, filled in enumerate([*closed.tolist(), 0]):
+        if filled and start is None:
+            start = i
+        elif not filled and start is not None:
+            if REVEAL_CARD_WIDTH[0] <= i - start <= REVEAL_CARD_WIDTH[1]:
+                centers.append(x0 + (start + i) // 2)
+            start = None
+    return centers
+
+
 DRAW_DECK_RECT = (500, 200, 760, 700)  # 札を引く画面の山札(左の大きい札)
 DRAW_DECK_LEATHER_MAX = 0.15  # 山札が出ていれば約 0.006、盤のままなら 0.35〜0.7(実機 2026-12-16)
 

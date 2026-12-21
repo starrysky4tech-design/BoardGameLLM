@@ -71,6 +71,7 @@ from bglm.plugins.wingspan.vision.screens import (
     bonus_cards_visible,
     draw_deck_visible,
     draw_spread_visible,
+    revealed_card_centers,
     undo_visible,
 )
 from bglm.plugins.wingspan.vision.tracker import Tracker
@@ -165,11 +166,13 @@ class WingspanExecutor:
         self._slot_reader = slot_reader or self._read_slot
         self._tucked: str | None = None  # 差し込みの枠で実際に読めた札
         self._bonus_picked = False  # 能力のボーナスカード選択(手札ではなくボーナスに入る)を選んだ
+        self._reveal_picked = False  # 能力で公開された札(中央に並ぶ大きい札)から 1 枚を選んだ
 
     def execute(self, io: GameIo, state: WingspanState, move: Move) -> ExecutionResult:
         actions: list[InputAction] = []
         self._tucked = None
         self._bonus_picked = False
+        self._reveal_picked = False
         if isinstance(move, PlayBird):
             fixed = self._verify_hand(io, state, move)
             if isinstance(fixed, ExecutionResult):
@@ -231,6 +234,8 @@ class WingspanExecutor:
             predicted = self._rules.apply(state, move)  # 実行できた手の予測を、次の観測の土台にする
             if self._bonus_picked:
                 predicted = self._as_bonus_pick(state, predicted)
+            if self._reveal_picked:
+                predicted = self._as_reveal_pick(state, predicted)
             self._tracker.state = predicted
         return ExecutionResult(True, actions=tuple(actions))
 
@@ -340,6 +345,9 @@ class WingspanExecutor:
                 bonus = self._bonus_pick(io)
                 if bonus is not None:
                     return bonus
+                reveal = self._reveal_pick(io)
+                if reveal is not None:
+                    return reveal
                 self._require_draw_spread(io)
                 steps = [Step(press(layout.DRAW_TRAY_X[i], layout.DRAW_Y), pause=1.0)]
                 return steps + self._confirm_draw(state)
@@ -347,6 +355,9 @@ class WingspanExecutor:
                 bonus = self._bonus_pick(io)
                 if bonus is not None:
                     return bonus
+                reveal = self._reveal_pick(io)
+                if reveal is not None:
+                    return reveal
                 steps = self._deck_press(io)
                 confirm = self._confirm_draw(state)
                 if not steps:
@@ -465,6 +476,36 @@ class WingspanExecutor:
         return replace(
             after, tray=before.tray, deck=before.deck, discard=before.discard
         ).with_player(me, fixed)
+
+    @staticmethod
+    def _as_reveal_pick(before: WingspanState, after: WingspanState) -> WingspanState:
+        """札を引く手の予測を、公開された札から名前の分からない 1 枚を手札に得た形に直す(トレイ・山札は変わらない)。"""
+        me = before.to_move
+        old, new = before.players[me], after.players[me]
+        fixed = replace(new, hand=(*old.hand, UNKNOWN_CARD), bonus=old.bonus)
+        return replace(
+            after, tray=before.tray, deck=before.deck, discard=before.discard
+        ).with_player(me, fixed)
+
+    def _reveal_pick(self, io: GameIo) -> list[Step] | None:
+        """能力で公開された札(「1枚カードを選ぶ」。中央に大きい札が並び、トレイと山札は出ない)なら、左の札を選んで確定する。
+
+        相手が出した鳥の能力で出る(アメリカミヤコドリ。実機 2026-12-22)。札の中身は読まず、左を選ぶ。
+        手札に入る札の名前は分からないので、追跡の手札には読めない札を足す(次に札を出すとき、手札を読み直して順を直す)。
+        """
+        image = io.capture().image
+        if draw_spread_visible(image) or bonus_cards_visible(image):
+            return None
+        if self._screen(io) != f"prompt:{PromptKind.PICK_CARD.value}":
+            return None
+        centers = revealed_card_centers(image)
+        if not centers:
+            return None
+        self._reveal_picked = True
+        return [
+            Step(press(centers[0], layout.REVEAL_PICK_Y), pause=1.0),
+            Step(self._hud_press(*layout.CONFIRM), pause=2.0),
+        ]
 
     def _bonus_pick(self, io: GameIo) -> list[Step] | None:
         """能力で「ボーナスカードを選んでください」(2 枚から 1 枚。アメリカトキコウなど)が出ていれば、左の札を選んで確定する。

@@ -67,6 +67,7 @@ def action_slot(habitat: Habitat, birds_in_row: int) -> tuple[int, int]:
 DRAW_TRAY_X = (985, 1345, 1705)
 DRAW_Y = 350
 DRAW_DECK = (630, 450)
+REVEAL_PICK_Y = 400  # 能力で公開された大きい札を押す高さ(札の絵の中。実機 2026-12-22)
 BONUS_PICK = (1045, 600)  # 能力で選ぶボーナスカード 2 枚の、左(実機 2026-12-15)
 
 # 餌の選択パネルの、ダイスのボタンの段(盤の餌箱のダイスではなく、パネルの下段の絵を押す。RESULT.md §13)

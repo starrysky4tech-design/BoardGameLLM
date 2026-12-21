@@ -252,6 +252,38 @@ def test_bonus_pick_prompt_selects_the_left_card_and_confirms(move) -> None:  # 
 
 
 @needs_real
+@pytest.mark.parametrize("move", [TakeDeck(), TakeTray(0)])
+def test_reveal_pick_prompt_selects_the_left_card_and_confirms(move) -> None:  # type: ignore[no-untyped-def]
+    # 471: 相手が出した鳥(アメリカミヤコドリ)の能力で、公開された 2 枚が中央に並ぶ。トレイと山札は出ない。
+    # 左の札を押して確定すると引ける(実機 2026-12-22)
+    io = FakeIo(cv2.imread(str(DATA / "471_reveal_pick_two.png")))
+    tracker = Tracker()
+    run = executor(["prompt:pick_card"])
+    run._tracker = tracker
+    before = state_of(queue=(DrawTask(1),))
+    result = run.execute(io, before, move)
+    assert result.success and len(io.actions) == 2
+    assert is_press(io.actions[0], 1047, layout.REVEAL_PICK_Y)
+    # この対局は表示が 43 左へずれている(確定の位置も同じだけずれる)
+    assert is_press(io.actions[1], layout.CONFIRM[0] - 43, layout.CONFIRM[1])
+    # 名前の分からない札が手札に 1 枚増える。ボーナス・トレイは変わらない
+    after = tracker.state
+    assert after is not None
+    assert after.players[0].hand == (*before.players[0].hand, "?")
+    assert after.players[0].bonus == before.players[0].bonus
+    assert after.tray == before.tray
+
+
+@needs_real
+def test_revealed_cards_are_found_only_on_the_reveal_screen() -> None:
+    from bglm.plugins.wingspan.vision.screens import revealed_card_centers
+
+    assert revealed_card_centers(cv2.imread(str(DATA / "471_reveal_pick_two.png"))) == [1047, 1375]
+    assert revealed_card_centers(cv2.imread(str(DATA / "511_draw_spread.png"))) != [1047, 1375]
+    assert revealed_card_centers(cv2.imread(str(DATA / "515_bonus_pick.png"))) == []
+
+
+@needs_real
 def test_normal_draw_screen_is_not_a_bonus_pick() -> None:
     from bglm.plugins.wingspan.vision.screens import bonus_cards_visible
 
