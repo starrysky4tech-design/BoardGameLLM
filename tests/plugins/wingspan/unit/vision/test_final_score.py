@@ -49,6 +49,12 @@ def test_items_split_three_merged_cards() -> None:
     assert parse_items(read, 15) == (8, 0, 5, 2, 0, 0)
 
 
+def test_items_only_split_numbers_that_contain_a_zero_card() -> None:
+    # 実機 2026-12-22: 「20」は 2 と 0。「24」を 2 と 4 に分けても合計 59 になるが、0 の無い数字は分けない
+    read = lines(("24", 817), ("13", 1109), ("10", 1294), ("20", 1404), ("10", 1535))
+    assert parse_items(read, 59) == (24, 13, 10, 2, 0, 10)
+
+
 def test_items_with_no_split_that_fits_the_total_and_the_count_are_rejected() -> None:
     # 「10」は 10 とも 1 と 0 とも読めるが、どの分け方でも、6 個で合計 11 にならない
     read = lines(("10", 1), ("1", 2), ("0", 3), ("0", 4), ("0", 5))
@@ -119,4 +125,12 @@ def test_real_detail_with_three_merged_cards() -> None:
     score = read_final_score(cv2.imread(str(DATA / "467_final_detail_merged.png")))
     assert score == FinalScore(
         ScoreRow(15, (8, 0, 5, 2, 0, 0)), ScoreRow(64, (25, 0, 16, 22, 0, 1))
+    )
+
+
+@needs_images
+def test_real_detail_where_a_zero_card_merged_with_a_two() -> None:
+    score = read_final_score(cv2.imread(str(DATA / "468_final_detail_zero_two.png")))
+    assert score == FinalScore(
+        ScoreRow(44, (20, 0, 10, 6, 0, 8)), ScoreRow(59, (24, 13, 10, 2, 0, 10))
     )

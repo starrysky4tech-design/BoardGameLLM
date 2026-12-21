@@ -103,12 +103,13 @@ def _splits(text: str) -> list[tuple[int, ...]]:
 def parse_items(lines: Sequence[RawLine], total: int) -> tuple[int, ...] | None:
     """内訳 6 項目。隣り合う札を OCR がまとめて返す(「00」「02」「200」)ので、個数が 6 で合計が総得点になる分け方を探す。
 
-    分け方が 1 通りに決まらないときは None(推測しない)。
+    分け方が 1 通りに決まらないとき、0 の無い数字をまとめた読みのときは None(推測しない)。
     """
     tokens = [line.text for line in sorted(lines, key=lambda line: line.x)]
     if not tokens or not all(token.isdecimal() for token in tokens):
         return None
-    options = [_splits(token) for token in tokens]
+    # 札がまとまって読まれるのは、0 の札が隣に並ぶとき(実機: 「00」「02」「20」「200」)。0 の無い数字は分けない
+    options = [_splits(token) if "0" in token else [(int(token),)] for token in tokens]
     solutions: set[tuple[int, ...]] = set()
     partial: list[tuple[int, ...]] = [()]
     for choices in options:
