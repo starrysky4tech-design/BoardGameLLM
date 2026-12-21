@@ -254,6 +254,20 @@ def test_os_toast_over_the_board_is_waited_out_not_a_stop() -> None:
 
 
 @needs_real
+def test_pick_die_prompt_reads_the_feeder_after_the_app_rerolled_it() -> None:
+    """最後の 1 個を取ると、アプリは餌箱を振り直す。追跡の予測ではなく、画面の目を使う(実機で停止した)。"""
+    if not JAPANESE_REC_MODEL.exists():
+        pytest.skip("日本語の認識モデルが無い")
+    guessed = ("fish", "fruit", "invertebrate", "invertebrate_or_seed", "seed")
+    state = replace(previous_state(feeder=guessed), queue=(GainFoodTask(1),))
+    result = recognizer(japanese_reader()).recognize(image("466_pick_die_after_reroll"), state)
+    assert result.ui.screen == "prompt:pick_die" and result.state is not None
+    # 画面の餌箱(目で確かめた値): 果実 2、虫、ネズミ、種
+    assert result.state.feeder == ("fruit", "fruit", "invertebrate", "rodent", "seed")
+    assert result.state.queue == (GainFoodTask(1),)
+
+
+@needs_real
 def test_free_choice_prompt_without_a_tracked_decision_becomes_a_single_decision() -> None:
     # 相手の鳥の能力(ノドアカハチドリ「各プレイヤーは餌箱から 1 個選んで獲得」)で、自分にも餌を選ぶ番が回ってきた。
     # 364_free_pick: 追跡している決定は無いが、案内「餌箱から餌を選んでください」と餌箱のダイスが出ている(実機)

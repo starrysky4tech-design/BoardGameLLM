@@ -50,7 +50,7 @@ from bglm.plugins.wingspan.vision.dialogs import (
     read_setup,
 )
 from bglm.plugins.wingspan.vision.digits import Glyph
-from bglm.plugins.wingspan.vision.feeder import feeder_faces
+from bglm.plugins.wingspan.vision.feeder import UNKNOWN_FACE, feeder_faces
 from bglm.plugins.wingspan.vision.hand_reader import read_hand_names
 from bglm.plugins.wingspan.vision.mat import Image, LineReader, SingleLineReader
 from bglm.plugins.wingspan.vision.names import match_name
@@ -494,7 +494,13 @@ class WingspanRecognizer:
         own = DEVICE_POWER_PROMPTS.get(power.kind) if power is not None else None
         expected = frozenset({own}) if own is not None else None
         if task is not None and read.kind in (expected or expected_prompts(task)):
-            return Recognition(UiState(UiKind.PLAYABLE, screen), previous, 1.0)
+            state = previous
+            if read.kind is PromptKind.PICK_DIE:
+                # 最後の 1 個を取ると、アプリは 5 個を振り直す。追跡の目は予測(乱数)なので、見える餌箱で置き換える
+                faces = feeder_faces(image)
+                if faces and UNKNOWN_FACE not in faces:
+                    state = replace(previous, feeder=faces)
+            return Recognition(UiState(UiKind.PLAYABLE, screen), state, 1.0)
         free = _FREE_TASKS.get(read.kind)
         if free is not None and read.kind is PromptKind.LAY_EGGS:
             # 置ける鳥が無いのに「産卵してください」が残る(実機: 鳥が満卵で余りが出た)。決定ではなく、確定を押して閉じる
