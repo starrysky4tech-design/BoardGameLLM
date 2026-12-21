@@ -13,7 +13,7 @@
 | 思考ロジック | strategy | 合法手から1手を選ぶ自作の処理。画面とVLMに依存しない |
 | 合法手 | legal move | ルール上、現在の状態で実行できる手 |
 | 1手 | move | 1回の判断で実行する操作のまとまり。大戦略SSB2では1部隊の行動 |
-| 完走 | completion | 人手の介入なしで1ゲームを終えること。勝敗は問わない |
+| 完走 | completion | 人手の介入なしで1ゲームを終えること。勝敗は問わない。途中再開した実行は数えない |
 | 誤操作 | misoperation | 実行した操作の結果が、画面変化の確認で意図と異なると判定された状態 |
 | 緊急停止 | emergency stop | 専用キーの操作で入力を止めること |
 | 評価セット | evaluation set | 正解ラベル付きの画面の集まり。認識の正答率の計測に使う |
@@ -21,6 +21,10 @@
 | 想定外画面 | unknown screen | プラグインが判別できない画面。操作せずに停止する |
 | 禁止画面 | forbidden screen | オンライン対戦など、操作してはいけない画面 |
 | 実機 | device | 実際のAndroid端末、またはPCで動くゲーム本体 |
+| 途中再開 | resume | 止まった実行の最後の保存状態から、同じ対局を続けること(`--resume`) |
+| 回復 | recovery | 盤面が壊れていない失敗から、止まらずにやり直し・取り消し・手の入れ替えで続けること。上限(`recovery_limit`)を超えたら停止する |
+| 回復の記録 | recoveries | 回復した失敗の記録(手の番号、手、理由、種類)。`run.json` に残り、完走の確認で頻度を見る |
+| 停止の理由の詳細 | detail | `StopReason` は粗いので、その中身(executor の理由や認識の問題)を文字で残したもの |
 
 ## Kahunaの用語
 
@@ -107,6 +111,21 @@
 | 標本化 | sample | 見えない情報(相手の手札、山札、伏せた財布の額)を、乱数で 1 つに決めて模擬に使うこと |
 | 禁止領域 | `FORBIDDEN` | 押してはいけない座標の領域(宣伝、ログイン、オンライン、一時停止など)。画面の種類ごとに持ち、どの操作もここへは送らない |
 
+## Wingspanの用語
+
+| 用語 | 英語 | 定義 |
+|---|---|---|
+| 全体ボード | overview board | 盤全体を映す表示。札、卵、バッジ、数、餌箱、トレイを一度に読む |
+| 餌箱 | feeder | ダイスが散らばる箱。最後のダイスを取ると、アプリが振り直す |
+| トレイ | tray | 公開されている鳥カードの3枚。盤の下の右 |
+| 札の表 | card table | 鳥の名前と、コスト・生息地・巣・能力の定義(`data/birds.json`)。現在83種(約180種中) |
+| 蓄える | cache | 鳥の上に餌を置く能力。札の右下に円形のバッジで見える |
+| 差し込む | tuck | 手札の札を鳥の下に差し込む能力。札の右下に四角のバッジで見える |
+| ボーナスカード | bonus card | 終局に得点になる条件の札(`data/bonus.json`) |
+| ラウンドの目的 | round goal | ラウンドごとの目的タイルの採点 |
+| 札名の照合 | name matching | OCR で読んだ文字列を、札の表の名前に当てはめる。近い名前が複数あるときや、表にない名前のときは「読めない」にする |
+| 終局の内訳 | final breakdown | 終局の画面の「詳細」にある、得点の6項目 |
+
 ## 大戦略SSB2の用語
 
 ルールの正本は `docs/ideas/大戦略SSB2_ルール.pdf` とする。
@@ -141,6 +160,9 @@
 | `InputAction` | タップ、ドラッグ、キー入力の共通表現 | `src/bglm/core/models.py` |
 | `Recognition` | 認識の結果。画面の種類、盤面、信頼度を持つ | `src/bglm/core/models.py` |
 | `StepRecord` | 1手の入出力の記録 | `src/bglm/core/models.py` |
+| `RunSummary` | 1回の実行の要約。停止の理由、詳細、再開元、回復の記録を持つ | `src/bglm/core/models.py` |
+| `RecoverableExecutor` | 入力の途中で失敗した手の後に、盤を手の前の状態へ戻せる executor | `src/bglm/core/protocols.py` |
+| 途中再開の復元 | 保存した状態からプラグインを読み戻す処理(`restore_for_resume`) | `src/bglm/application/resume.py` |
 | `GamePlugin` | プラグインが実装するインターフェース | `src/bglm/core/protocols.py` |
 | `GameIo` | プラグインに渡す入出力の窓口。実行とリプレイで実装を切り替える | `src/bglm/application/game_io.py` |
 | `Recognizer` | 画面を読んで `Recognition` を作る | `docs/04` 参照 |
