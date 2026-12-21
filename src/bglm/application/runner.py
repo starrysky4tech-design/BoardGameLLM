@@ -55,6 +55,15 @@ class _Pending[S]:
     predicted: S
 
 
+def _recognition_detail(recognition: Recognition[Any]) -> str:
+    """認識で止めた理由: 画面の種類と名前、信頼度、信頼できなかった要素。"""
+    ui = recognition.ui
+    problems = ",".join(recognition.low_confidence)
+    return f"{ui.kind.value}:{ui.screen}:conf={recognition.confidence:.2f}" + (
+        f":{problems}" if problems else ""
+    )
+
+
 class AgentRunner[S, M]:
     def __init__(
         self,
@@ -68,6 +77,8 @@ class AgentRunner[S, M]:
         run_id: str,
         mode: Mode,
         confirm: Callable[[M], bool] | None = None,
+        initial_previous: S | None = None,
+        resumed_from: str | None = None,
         clock: Callable[[], float] = time.monotonic,
         now: Callable[[], datetime] = datetime.now,
         sleep: Callable[[float], None] = time.sleep,
@@ -92,7 +103,9 @@ class AgentRunner[S, M]:
         self._sleep = sleep
 
         self._steps_done = 0
-        self._previous: S | None = None
+        self._previous: S | None = initial_previous  # 途中再開では、保存した直前の局面
+        self._resumed_from = resumed_from
+        self._detail: str | None = None  # 止めた理由の詳細(StopReason の中身)
         self._pending: _Pending[S] | None = None
         self._repeated = 0
         self._unchanged = 0
@@ -117,6 +130,8 @@ class AgentRunner[S, M]:
             stop_reason=reason,
             result=self._result,
             steps=self._steps_done,
+            detail=self._detail,
+            resumed_from=self._resumed_from,
         )
         self._sink.save_summary(summary)
         return summary
@@ -169,7 +184,8 @@ class AgentRunner[S, M]:
 
         reason = self._guard.check_ui(recognition)
         if reason is not None:
-            self._save_stop_record(frames, recognition)
+            self._detail = _recognition_detail(recognition)
+            self._save_stop_record(frames, recognition, detail=self._detail)
             return reason
 
         state = recognition.state
@@ -182,13 +198,15 @@ class AgentRunner[S, M]:
             waited_sec=0.0,
         )
         if reason is not None:
-            self._save_stop_record(frames, recognition)
+            self._detail = f"repeated={self._repeated},unchanged={self._unchanged}"
+            self._save_stop_record(frames, recognition, detail=self._detail)
             return reason
         self._previous = state
 
         legal = self._rules.legal_moves(state)
         if not legal:
-            self._save_stop_record(frames, recognition)
+            self._detail = f"no_legal_move:{recognition.ui.screen}"
+            self._save_stop_record(frames, recognition, detail=self._detail)
             return StopReason.NO_LEGAL_MOVE
 
         think_started = self._clock()
@@ -234,6 +252,8 @@ class AgentRunner[S, M]:
             elapsed_ms={"recognize": recognize_ms, "think": think_ms, "act": act_ms},
         )
         if not result.success:
+            self._detail = result.reason or "execution_failed"
+            record.detail = self._detail
             self._sink.save_step(record)
             return StopReason.UNKNOWN_SCREEN
         self._steps_done = step
@@ -273,6 +293,7 @@ class AgentRunner[S, M]:
         *,
         chosen: M | None = None,
         legal_count: int = 0,
+        detail: str | None = None,
     ) -> None:
         """止めた原因の画像とログを残す(操作は送らない)。"""
         step = self._steps_done + 1
@@ -292,6 +313,7 @@ class AgentRunner[S, M]:
             actions=[action_to_dict(a) for a in self._io.take_actions()],
             predicted_diff=None,
             screen_changed=False,
+            detail=detail,
         )
         self._sink.save_step(record)
 

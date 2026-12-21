@@ -12,6 +12,7 @@ from bglm.application.diagnosis import classify_screen
 from bglm.application.evaluation import EvalHarness
 from bglm.application.registry import PluginRegistry
 from bglm.application.replay import Replayer, ReplayError
+from bglm.application.resume import restore_for_resume
 from bglm.cli import wiring
 from bglm.core.config import VlmConfig
 from bglm.core.errors import BglmError
@@ -49,6 +50,10 @@ def run(
     dry_run: Annotated[bool, typer.Option("--dry-run", help="入力を送らずにループを回す")] = False,
     config: ConfigPath = None,
     runs_dir: RunsDir = wiring.RUNS_DIR,
+    resume: Annotated[
+        str | None,
+        typer.Option("--resume", help="止まった実行(run_id)の最後の保存状態から、同じ対局を続ける"),
+    ] = None,
 ) -> None:
     """ゲームを自動プレイする。"""
     if mode not in ("step", "auto"):
@@ -57,8 +62,15 @@ def run(
         cfg = wiring.load_config(game, config)
         plugin = PluginRegistry().load(game)
         device = wiring.make_device(cfg)
+        point = (
+            restore_for_resume(plugin, FsRunReader(runs_dir), resume)
+            if resume is not None
+            else None
+        )
     except BglmError as e:
         raise _fail(str(e)) from e
+    if point is not None:
+        typer.echo(f"途中再開: {point.run_id} の手 {point.step} の保存状態から続ける")
 
     def confirm(move: Any) -> bool:
         return typer.confirm(f"次の手を実行しますか: {move}", default=False)
@@ -74,6 +86,7 @@ def run(
         runs_root=runs_dir,
         confirm=confirm if mode == "step" else None,
         echo=typer.echo,
+        resume=point,
     )
     for line in wiring.describe_stop(summary, runs_dir):
         typer.echo(line)

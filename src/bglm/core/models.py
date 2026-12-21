@@ -249,6 +249,9 @@ class StepRecord:
     predicted_diff: dict[str, Any] | None
     screen_changed: bool
     elapsed_ms: dict[str, int] = field(default_factory=dict)  # capture / recognize / think / act
+    detail: str | None = (
+        None  # 手を実行できなかった・止めたときの理由(executor の reason、認識の問題)
+    )
 
     def __post_init__(self) -> None:
         if self.step < 1:
@@ -266,6 +269,7 @@ class StepRecord:
             "predicted_diff": self.predicted_diff,
             "screen_changed": self.screen_changed,
             "elapsed_ms": dict(self.elapsed_ms),
+            "detail": self.detail,
         }
 
     @classmethod
@@ -281,6 +285,7 @@ class StepRecord:
             predicted_diff=data["predicted_diff"],
             screen_changed=data["screen_changed"],
             elapsed_ms=dict(data.get("elapsed_ms", {})),
+            detail=data.get("detail"),
         )
 
 
@@ -294,6 +299,8 @@ class RunSummary:
     stop_reason: StopReason
     result: str | None  # "win" | "lose" | "draw" | None
     steps: int
+    detail: str | None = None  # 止まった理由の詳細(StopReason は粗いので、その中身)
+    resumed_from: str | None = None  # 途中再開した実行の run_id(完走の数には入れない)
 
     def __post_init__(self) -> None:
         if self.mode not in ("step", "auto"):
@@ -311,6 +318,8 @@ class RunSummary:
             "stop_reason": self.stop_reason.value,
             "result": self.result,
             "steps": self.steps,
+            "detail": self.detail,
+            "resumed_from": self.resumed_from,
         }
 
     @classmethod
@@ -324,4 +333,6 @@ class RunSummary:
             stop_reason=StopReason(data["stop_reason"]),
             result=data["result"],
             steps=data["steps"],
+            detail=data.get("detail"),
+            resumed_from=data.get("resumed_from"),
         )

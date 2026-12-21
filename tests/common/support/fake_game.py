@@ -245,8 +245,11 @@ def build(
     io: ReplayGameIo | None = None,
     flag: AbortFlag | None = None,
     sink: RunSink | None = None,
+    plugin: FakePlugin | None = None,
+    initial_previous: int | None = None,
+    resumed_from: str | None = None,
 ) -> Harness:
-    plugin = FakePlugin(script, no_moves_for, taps)
+    plugin = plugin or FakePlugin(script, no_moves_for, taps)
     config = config or RunnerConfig()
     flag = flag or AbortFlag()
     io = io or ReplayGameIo(frames if frames is not None else distinct_frames(len(script) + 1))
@@ -268,6 +271,8 @@ def build(
         run_id="run-1",
         mode=mode,
         confirm=confirm if mode == "step" else None,
+        initial_previous=initial_previous,
+        resumed_from=resumed_from,
         clock=FakeClock(),
         now=lambda: NOW,
         sleep=sleeps.append,

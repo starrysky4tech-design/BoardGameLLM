@@ -19,6 +19,7 @@ from bglm.application.diagnosis import (
     classify_screen,
 )
 from bglm.application.game_io import DryRunDriver, LiveGameIo
+from bglm.application.resume import ResumePoint
 from bglm.application.runner import AgentRunner, Mode
 from bglm.application.safety import AbortFlag, KeyboardAbortWatcher, SafetyGuard
 from bglm.core.config import AndroidTarget, GameConfig, load_game_config
@@ -133,10 +134,12 @@ def execute_run(
     now: Callable[[], datetime] = datetime.now,
     sleep: Callable[[float], None] = time.sleep,
     vlm: VlmClient | None = None,
+    resume: ResumePoint | None = None,
 ) -> RunSummary:
     """1回の実行。dry_run のときは、入力をどこにも送らずにループを回す。
 
     vlm を省くと、設定で有効なときだけ、停止した画面の分類に実際の VLM を使う。
+    resume を渡すと、その実行の最後の保存状態(プラグインの記憶は読み戻し済み)から続ける。
     """
     flag = AbortFlag()
     guard = SafetyGuard(config.runner, flag)
@@ -153,6 +156,8 @@ def execute_run(
         run_id=run_id,
         mode=mode,
         confirm=confirm,
+        initial_previous=resume.previous if resume is not None else None,
+        resumed_from=resume.run_id if resume is not None else None,
         now=now,
         sleep=sleep,
     )
@@ -183,6 +188,10 @@ def describe_stop(summary: RunSummary, runs_root: Path) -> list[str]:
     lines = [
         f"停止: {summary.stop_reason.value}(手数 {summary.steps}、結果 {summary.result or '-'})"
     ]
+    if summary.detail:
+        lines.append(f"理由: {summary.detail}")
+    if summary.resumed_from:
+        lines.append(f"途中再開: {summary.resumed_from} の続き")
     steps = load_steps(runs_root / summary.run_id)
     if steps:
         last = steps[-1]
