@@ -43,6 +43,18 @@ def test_items_split_merged_zero_cards() -> None:
     assert parse_items(read, 63) == (27, 0, 18, 18, 0, 0)
 
 
+def test_items_split_three_merged_cards() -> None:
+    # 実機 2026-12-22: 「2」「0」「0」の札が並び、OCR が「200」と返した(合計 15)
+    read = lines(("8", 712), ("0", 782), ("5", 830), ("200", 940))
+    assert parse_items(read, 15) == (8, 0, 5, 2, 0, 0)
+
+
+def test_items_with_no_split_that_fits_the_total_and_the_count_are_rejected() -> None:
+    # 「10」は 10 とも 1 と 0 とも読めるが、どの分け方でも、6 個で合計 11 にならない
+    read = lines(("10", 1), ("1", 2), ("0", 3), ("0", 4), ("0", 5))
+    assert parse_items(read, 11) is None
+
+
 def test_items_split_a_zero_card_merged_with_the_next_card() -> None:
     read = lines(("28", 842), ("0", 1068), ("15", 1185), ("15", 1400), ("02", 1530))
     assert parse_items(read, 60) == (28, 0, 15, 15, 0, 2)
@@ -99,4 +111,12 @@ def test_real_final_screen_with_feather_mark_and_merged_cards() -> None:
     )
     assert read_final_score(cv2.imread(str(DATA / "464_final_detail_feather.png"))) == FinalScore(
         ScoreRow(51, (20, 4, 12, 11, 1, 3)), ScoreRow(60, (28, 0, 15, 15, 0, 2))
+    )
+
+
+@needs_images
+def test_real_detail_with_three_merged_cards() -> None:
+    score = read_final_score(cv2.imread(str(DATA / "467_final_detail_merged.png")))
+    assert score == FinalScore(
+        ScoreRow(15, (8, 0, 5, 2, 0, 0)), ScoreRow(64, (25, 0, 16, 22, 0, 1))
     )

@@ -87,21 +87,41 @@ def parse_total(lines: Sequence[RawLine]) -> int | None:
     return int(match.group(1))
 
 
+def _splits(text: str) -> list[tuple[int, ...]]:
+    """数字の列を、点の並びに分ける全ての方法。先頭が 0 の 2 桁以上の点は無い(0 の札が並んだもの)。"""
+    if not text:
+        return [()]
+    found: list[tuple[int, ...]] = []
+    for cut in range(1, len(text) + 1):
+        head = text[:cut]
+        if len(head) > 1 and head[0] == "0":
+            continue
+        found += [(int(head), *rest) for rest in _splits(text[cut:])]
+    return found
+
+
 def parse_items(lines: Sequence[RawLine], total: int) -> tuple[int, ...] | None:
-    values: list[int] = []
-    for line in sorted(lines, key=lambda line: line.x):
-        if not line.text.isdecimal():
-            return None
-        text = line.text
-        zeros = len(text) - len(text.lstrip("0"))
-        if len(text) > 1 and zeros:
-            values.extend([0] * zeros)  # 先頭が 0 の 2 桁以上の点は無い。0 の札が並んだもの
-            text = text[zeros:]
-        if text:
-            values.append(int(text))
-    if len(values) != len(ITEMS) or sum(values) != total:
+    """内訳 6 項目。隣り合う札を OCR がまとめて返す(「00」「02」「200」)ので、個数が 6 で合計が総得点になる分け方を探す。
+
+    分け方が 1 通りに決まらないときは None(推測しない)。
+    """
+    tokens = [line.text for line in sorted(lines, key=lambda line: line.x)]
+    if not tokens or not all(token.isdecimal() for token in tokens):
         return None
-    return tuple(values)
+    options = [_splits(token) for token in tokens]
+    solutions: set[tuple[int, ...]] = set()
+    partial: list[tuple[int, ...]] = [()]
+    for choices in options:
+        partial = [
+            done + choice
+            for done in partial
+            for choice in choices
+            if len(done + choice) <= len(ITEMS)
+        ]
+    for values in partial:
+        if len(values) == len(ITEMS) and sum(values) == total:
+            solutions.add(values)
+    return next(iter(solutions)) if len(solutions) == 1 else None
 
 
 def _read_row(image: Image, center: int, read: Reader) -> ScoreRow | None:
