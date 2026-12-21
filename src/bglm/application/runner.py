@@ -115,8 +115,9 @@ class AgentRunner[S, M]:
         self._detail: str | None = None  # 止めた理由の詳細(StopReason の中身)
         # 失敗からの回復(docs: .steering の設計「失敗の回復」)。手が 1 つ成功したら全て忘れる
         self._failures = 0  # 続けて失敗した回数
-        self._failed: list[M] = []  # 失敗した手
-        self._excluded: list[M] = []  # 2 回失敗して、候補から外した手
+        # 失敗は手の種類で数える。同じ種類の手は、別の引数でも同じ原因で失敗しやすい(手札の照合は、どの PlayBird にも効く)
+        self._failed: list[type] = []  # 失敗した手の種類
+        self._excluded: list[type] = []  # 2 回失敗して、候補から外した手の種類
         self._recoveries: list[dict[str, Any]] = []
         self._pending: _Pending[S] | None = None
         self._repeated = 0
@@ -226,7 +227,20 @@ class AgentRunner[S, M]:
             self._save_stop_record(frames, recognition, detail=self._detail)
             return StopReason.NO_LEGAL_MOVE
 
-        candidates = [m for m in legal if m not in self._excluded]
+        candidates = [m for m in legal if type(m) not in self._excluded]
+        if not candidates and self._excluded:
+            # この決定に、他の種類の手が無い。外した種類も、一時的な失敗だったかもしれないので、戻してやり直す
+            # (失敗の連続回数は数え続けるので、`recovery_limit` で必ず止まる)
+            self._recoveries.append(
+                {
+                    "step": self._steps_done + 1,
+                    "move": None,
+                    "reason": "no_other_move",
+                    "kind": "restore-excluded",
+                }
+            )
+            self._excluded.clear()
+            candidates = list(legal)
         if not candidates:
             self._detail = "all_moves_failed"
             self._save_stop_record(frames, recognition, detail=self._detail)
@@ -308,9 +322,9 @@ class AgentRunner[S, M]:
         return True
 
     def _recover_move(self, step: int, move: M, result: ExecutionResult) -> bool:
-        """手の実行に失敗した後の回復。1 回目は読み直して同じ手をやり直し、2 回目は手を外す(入力の途中なら取り消して戻す)。"""
+        """手の実行に失敗した後の回復。1 回目は読み直してやり直し、同じ種類の手が 2 回続けて失敗したら、その種類の手を外す(入力の途中なら取り消して戻す)。"""
         reason = result.reason or "execution_failed"
-        again = move in self._failed
+        again = type(move) in self._failed
         kind = "retry"
         if again:
             kind = "exclude"
@@ -325,9 +339,9 @@ class AgentRunner[S, M]:
                 return False
         if not self._absorb(step=step, kind=kind, reason=reason, move=move):
             return False
-        self._failed.append(move)
+        self._failed.append(type(move))
         if again:
-            self._excluded.append(move)
+            self._excluded.append(type(move))
         return True
 
     def _snapshot(self) -> bytes:

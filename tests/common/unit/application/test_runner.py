@@ -423,7 +423,7 @@ class TestRecovery:
         assert summary.detail == "途中で失敗"
         assert summary.recoveries == []
 
-    def test_a_second_failure_of_the_same_move_undoes_and_excludes_it(self) -> None:
+    def test_a_second_failure_of_the_same_kind_undoes_and_excludes_it(self) -> None:
         h = self._harness(
             [playable(0), playable(0), playable(0), rec(UiKind.GAME_OVER, state=1)],
             frames=distinct_frames(8),
@@ -433,11 +433,27 @@ class TestRecovery:
 
         summary = h.run()
 
-        # 偽のゲームは手が 1 つだけなので、外すと候補が尽きて止まる(別の手が無いとき、無理に押さない)
+        # 偽のゲームは手が 1 種類だけ。外すと候補が尽きるので、外した種類を戻してやり直し、3 回目で成功する
         assert calls == ["recover"]
-        assert [r["kind"] for r in summary.recoveries] == ["retry", "undo+exclude"]
+        assert [r["kind"] for r in summary.recoveries] == [
+            "retry",
+            "undo+exclude",
+            "restore-excluded",
+        ]
+        assert summary.stop_reason is StopReason.GAME_OVER
+        assert summary.steps == 1
+
+    def test_a_move_that_always_fails_stops_at_the_limit_not_forever(self) -> None:
+        h = self._harness([playable(0)] * 8, frames=distinct_frames(12))
+        h.plugin.executor().fail_first = 99
+        _with_recovery(h, limit=3)
+
+        summary = h.run()
+
         assert summary.stop_reason is StopReason.UNKNOWN_SCREEN
-        assert summary.detail == "all_moves_failed"
+        assert summary.detail == "途中で失敗"
+        assert summary.steps == 0
+        assert len([r for r in summary.recoveries if r["kind"] != "restore-excluded"]) == 3
 
     def test_stops_when_the_executor_cannot_restore_the_board(self) -> None:
         h = self._harness([playable(0), playable(0), playable(0)], frames=distinct_frames(8))
@@ -461,7 +477,7 @@ class TestRecovery:
         summary = h.run()
 
         assert summary.stop_reason is StopReason.UNKNOWN_SCREEN
-        assert len(summary.recoveries) == 2
+        assert len([r for r in summary.recoveries if r["kind"] != "restore-excluded"]) == 2
 
     def test_unreadable_screen_is_waited_out_without_input(self) -> None:
         h = self._harness(
