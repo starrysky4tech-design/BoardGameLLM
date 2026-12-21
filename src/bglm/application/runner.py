@@ -17,6 +17,7 @@ from bglm.application.snapshot import Snapshot, dump
 from bglm.core.config import RunnerConfig
 from bglm.core.errors import InputRejectedError, SourceLostError, UserAbortError
 from bglm.core.models import (
+    ExecutionResult,
     Frame,
     InputAction,
     Recognition,
@@ -31,6 +32,7 @@ from bglm.core.protocols import (
     ChangeDetector,
     GameIo,
     GamePlugin,
+    RecoverableExecutor,
     ReplayablePlugin,
     RunSink,
 )
@@ -53,6 +55,11 @@ class _Pending[S]:
     record: StepRecord
     before: Frame  # 操作の対象にした画面
     predicted: S
+
+
+_WAITABLE = frozenset(
+    {StopReason.UNKNOWN_SCREEN, StopReason.LOW_CONFIDENCE}
+)  # 待って撮り直す対象(禁止画面は含めない)
 
 
 def _recognition_detail(recognition: Recognition[Any]) -> str:
@@ -106,6 +113,11 @@ class AgentRunner[S, M]:
         self._previous: S | None = initial_previous  # 途中再開では、保存した直前の局面
         self._resumed_from = resumed_from
         self._detail: str | None = None  # 止めた理由の詳細(StopReason の中身)
+        # 失敗からの回復(docs: .steering の設計「失敗の回復」)。手が 1 つ成功したら全て忘れる
+        self._failures = 0  # 続けて失敗した回数
+        self._failed: list[M] = []  # 失敗した手
+        self._excluded: list[M] = []  # 2 回失敗して、候補から外した手
+        self._recoveries: list[dict[str, Any]] = []
         self._pending: _Pending[S] | None = None
         self._repeated = 0
         self._unchanged = 0
@@ -132,6 +144,7 @@ class AgentRunner[S, M]:
             steps=self._steps_done,
             detail=self._detail,
             resumed_from=self._resumed_from,
+            recoveries=list(self._recoveries),
         )
         self._sink.save_summary(summary)
         return summary
@@ -185,6 +198,10 @@ class AgentRunner[S, M]:
         reason = self._guard.check_ui(recognition)
         if reason is not None:
             self._detail = _recognition_detail(recognition)
+            if reason in _WAITABLE and self._absorb(
+                step=self._steps_done + 1, kind="re-observe", reason=self._detail
+            ):
+                return None  # 遷移中などで読めなかった。入力は送らず、待って撮り直す
             self._save_stop_record(frames, recognition, detail=self._detail)
             return reason
 
@@ -209,9 +226,15 @@ class AgentRunner[S, M]:
             self._save_stop_record(frames, recognition, detail=self._detail)
             return StopReason.NO_LEGAL_MOVE
 
+        candidates = [m for m in legal if m not in self._excluded]
+        if not candidates:
+            self._detail = "all_moves_failed"
+            self._save_stop_record(frames, recognition, detail=self._detail)
+            return StopReason.UNKNOWN_SCREEN
+
         think_started = self._clock()
         budget = TimeBudget(self._config.think_budget_sec, self._clock)
-        move = self._strategy.choose(state, legal, budget)
+        move = self._strategy.choose(state, candidates, budget)
         if move not in legal:
             raise ValueError(f"Strategy が合法手以外を返した: {move!r}")
         think_ms = self._ms_since(think_started)
@@ -253,12 +276,59 @@ class AgentRunner[S, M]:
         )
         if not result.success:
             self._detail = result.reason or "execution_failed"
+            if self._recover_move(step, move, result):
+                return None  # 盤面は確かめられる状態。次の観測から、やり直すか別の手を選ぶ
             record.detail = self._detail
             self._sink.save_step(record)
             return StopReason.UNKNOWN_SCREEN
+        self._failures = 0
+        self._failed.clear()
+        self._excluded.clear()
         self._steps_done = step
         self._pending = _Pending(record, before=frames[-1], predicted=predicted)
         return None
+
+    def _absorb(self, *, step: int, kind: str, reason: str, move: M | None = None) -> bool:
+        """失敗を 1 回、回復として数える。上限を超えていたら False(止める)。入力は送らず、少し待つ。"""
+        self._failures += 1
+        if self._failures > self._config.recovery_limit:
+            return False
+        self._repeated = 0  # 回復のための読み直しは、同じ局面の繰り返し(進まない)に数えない
+        self._recoveries.append(
+            {
+                "step": step,
+                "move": None if move is None else type(move).__name__,
+                "reason": reason,
+                "kind": kind,
+            }
+        )
+        self._io.take_frames()  # 失敗した試みの画像と入力は、次の手の記録に混ぜない
+        self._io.take_actions()
+        self._sleep(self._config.wait_poll_sec)
+        return True
+
+    def _recover_move(self, step: int, move: M, result: ExecutionResult) -> bool:
+        """手の実行に失敗した後の回復。1 回目は読み直して同じ手をやり直し、2 回目は手を外す(入力の途中なら取り消して戻す)。"""
+        reason = result.reason or "execution_failed"
+        again = move in self._failed
+        kind = "retry"
+        if again:
+            kind = "exclude"
+            if result.actions and isinstance(self._executor, RecoverableExecutor):
+                kind = "undo+exclude"
+        if self._failures >= self._config.recovery_limit:
+            return False
+        if again and kind == "undo+exclude":
+            assert isinstance(self._executor, RecoverableExecutor)
+            if not self._executor.recover(self._io, result):
+                self._detail = f"{reason};recover_failed"
+                return False
+        if not self._absorb(step=step, kind=kind, reason=reason, move=move):
+            return False
+        self._failed.append(move)
+        if again:
+            self._excluded.append(move)
+        return True
 
     def _snapshot(self) -> bytes:
         plugin = self._plugin

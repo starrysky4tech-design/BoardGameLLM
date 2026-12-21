@@ -71,6 +71,7 @@ from bglm.plugins.wingspan.vision.screens import (
     bonus_cards_visible,
     draw_deck_visible,
     draw_spread_visible,
+    undo_visible,
 )
 from bglm.plugins.wingspan.vision.tracker import Tracker
 
@@ -232,6 +233,25 @@ class WingspanExecutor:
                 predicted = self._as_bonus_pick(state, predicted)
             self._tracker.state = predicted
         return ExecutionResult(True, actions=tuple(actions))
+
+    def recover(self, io: GameIo, result: ExecutionResult) -> bool:
+        """入力の途中で失敗した後、盤まで戻す。押すのは、画面で戻せると確かめたときだけ。
+
+        盤: そのまま。自分の盤の閲覧: 盤の切替で戻す。案内: 取り消しの矢印が赤く見えるときだけ押す(山札から引いた後は
+        見えないので押さない。その画面は、次の観測が追跡を作り直して続ける)。他の画面(ダイアログなど)は押さず、
+        次の観測に任せる。画面が落ち着かなければ False(ランナーが止まる)。
+        """
+        name = self._settled(io)
+        if name == "unknown":
+            return False
+        self._dx = hud_shift(io.capture().image)  # 左のパネルの押す位置は、画面のずれに合わせる
+        if name == "habitat":
+            io.perform(self._hud_press(*layout.MAT_BUTTON))
+            return self._wait(io, frozenset({"mat"})) == "mat"
+        if name.startswith("prompt:") and undo_visible(io.capture().image):
+            io.perform(self._hud_press(*layout.UNDO))
+            return self._wait(io, frozenset({"mat"})) == "mat"
+        return True
 
     def _read_hand(self, io: GameIo, count: int, names: list[str]) -> list[str] | None:
         return read_hand_names(io, count, self._recognizer.reader(), names, self._sleep)

@@ -140,6 +140,17 @@ class MoveExecutor[S, M](Protocol):
 
 
 @runtime_checkable
+class RecoverableExecutor(Protocol):
+    """入力の途中で失敗した手の後に、盤を手の前の状態へ戻せる executor。
+
+    戻すのは、画面で取り消せると確かめられたときだけ。戻せたら True、戻せない(その画面から先は読んで続ける)なら
+    そのまま True、状態が分からず先へ進めないなら False(実行ループが止まる)。
+    """
+
+    def recover(self, io: GameIo, result: ExecutionResult) -> bool: ...
+
+
+@runtime_checkable
 class GamePlugin[S, M](Protocol):
     """ゲームごとの認識・ルール・思考・操作をまとめた単位。"""
 

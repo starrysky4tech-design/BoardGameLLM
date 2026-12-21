@@ -13,5 +13,6 @@ confidence_threshold = 0.5
 think_budget_sec = 10.0
 wait_poll_sec = 2.0
 wait_limit_sec = 60.0  # 相手の手番は約 2 秒。ダイアログまでの待ちの上限
+recovery_limit = 3  # 失敗(手札の照合・遷移中の画面など)から、読み直し・取り消し・別の手で続ける回数
 unchanged_limit = 4  # 同じ鳥に卵を続けて置くと、画面の変化が 0.15% で、既定の 0.5% を下回る(実機 2026-12-15)
 repeated_state_limit = 3

@@ -165,9 +165,10 @@ class TestRunLogger:
 class TestPrune:
     def test_deletes_oldest_finished_runs_until_under_limit(self, tmp_path: Path) -> None:
         for i in range(3):
-            make_run(tmp_path, f"r{i}", NOW + timedelta(hours=i), StopReason.GAME_OVER, 1000)
+            make_run(tmp_path, f"r{i}", NOW + timedelta(hours=i), StopReason.GAME_OVER, 10_000)
 
-        deleted = prune_runs(tmp_path, limit_bytes=2500)
+        # 1 件は約 10.3 KB(run.json の大きさは、項目が増えても数百バイト)。2 件なら 25 KB 以下、3 件なら超える
+        deleted = prune_runs(tmp_path, limit_bytes=25_000)
 
         assert deleted == ["r0"]
         assert sorted(p.name for p in tmp_path.iterdir()) == ["r1", "r2"]

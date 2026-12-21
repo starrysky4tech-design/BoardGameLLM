@@ -99,6 +99,27 @@ BONUS_CARD_RECTS = (
 BONUS_CARD_PAPER_MIN = 0.7  # 実機: 出ていれば 0.86〜0.92、出ていなければ 0.01(2026-12-15)
 
 
+UNDO_CENTER = (162, 987)  # 左下の取り消しの矢印(基準の画面。左のパネルと同じだけずれる)
+UNDO_HALF = (70, 60)  # 矢印の周りの範囲(半幅, 半高)
+# 取り消せる案内は、矢印が赤い(赤い画素 0.065〜0.067)。取り消せない案内(山札から引いた後)と、案内の無い画面は
+# 0.0〜0.021(実機 2026-12-21、保存画面 461 枚)。両者の間
+UNDO_RED_MIN = 0.04
+
+
+def undo_visible(image: Image) -> bool:
+    """左下に、押せる取り消しの矢印(赤)が出ているか。出ていなければ、取り消しの入力は送らない。"""
+    x = UNDO_CENTER[0] + hud_shift(image)
+    y = UNDO_CENTER[1]
+    hw, hh = UNDO_HALF
+    crop = image[y - hh : y + hh, max(0, x - hw) : x + hw]
+    if crop.size == 0:
+        return False
+    hsv = cv2.cvtColor(crop, cv2.COLOR_BGR2HSV)
+    hue = hsv[..., 0]
+    red = ((hue < 10) | (hue > 170)) & (hsv[..., 1] > 90) & (hsv[..., 2] > 100)
+    return float(red.mean()) >= UNDO_RED_MIN
+
+
 def bonus_cards_visible(image: Image) -> bool:
     """「ボーナスカードを選んでください」の 2 枚(盤の上に、目的の説明のように並ぶ)が出ているか。"""
     return all(paper_fraction(image, r) >= BONUS_CARD_PAPER_MIN for r in BONUS_CARD_RECTS)

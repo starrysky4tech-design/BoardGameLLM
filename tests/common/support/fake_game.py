@@ -126,16 +126,26 @@ class FakeExecutor:
         self.hook: Callable[[int], None] | None = None
         self.raises: Exception | None = None
         self.fails = False
+        self.fail_first = 0  # 最初のこの回数だけ失敗する(その後は成功)
+        self.fail_with_actions = True  # 失敗するとき、入力を送った後で失敗するか
         self.calls = 0
 
     def execute(self, io: GameIo, state: int, move: Go) -> ExecutionResult:
         self.calls += 1
+        if self.fail_first > 0 and not self.fail_with_actions:
+            self.fail_first -= 1
+            return ExecutionResult(success=False, reason="入力前の失敗")
         for i in range(self.taps):
             if self.hook is not None:
                 self.hook(i)
             io.perform(Tap(Point(self.calls, i)))
         if self.raises is not None:
             raise self.raises
+        if self.fail_first > 0:
+            self.fail_first -= 1
+            return ExecutionResult(
+                success=False, reason="途中で失敗", actions=(Tap(Point(self.calls, 0)),)
+            )
         if self.fails:
             return ExecutionResult(success=False, reason="想定外の画面")
         return ExecutionResult(success=True)

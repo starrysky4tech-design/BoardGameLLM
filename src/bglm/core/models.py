@@ -301,6 +301,8 @@ class RunSummary:
     steps: int
     detail: str | None = None  # 止まった理由の詳細(StopReason は粗いので、その中身)
     resumed_from: str | None = None  # 途中再開した実行の run_id(完走の数には入れない)
+    # 止まらずに回復した失敗の記録(手の番号、手、理由、種類)。完走の確認で頻度を見る
+    recoveries: list[dict[str, Any]] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         if self.mode not in ("step", "auto"):
@@ -320,6 +322,7 @@ class RunSummary:
             "steps": self.steps,
             "detail": self.detail,
             "resumed_from": self.resumed_from,
+            "recoveries": list(self.recoveries),
         }
 
     @classmethod
@@ -335,4 +338,5 @@ class RunSummary:
             steps=data["steps"],
             detail=data.get("detail"),
             resumed_from=data.get("resumed_from"),
+            recoveries=list(data.get("recoveries", [])),
         )

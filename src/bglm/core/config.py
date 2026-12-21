@@ -42,6 +42,9 @@ class RunnerConfig(_Frozen):
     wait_poll_sec: float = Field(default=2.0, gt=0.0)  # (仮) 待機中に画面を取り直す間隔
     # 操作しても画面が変わらない回数の上限。2 = 1回だけやり直し、それでも変わらなければ停止
     unchanged_limit: int = Field(default=2, ge=1)
+    # 実行の失敗(手を実行できない・画面を読めない)から、続けて回復を試みる回数の上限。0 = 回復せず、すぐ止める。
+    # 3 = 同じ手のやり直し・取り消しと手の入れ替えを一巡できる最小の回数(docs/.steering の設計「失敗の回復」)(仮)
+    recovery_limit: int = Field(default=0, ge=0, le=10)
     abort_key: str = Field(default="f12", min_length=1)  # 緊急停止キー(pynput のキー名)
     # docs/05: 思考時間の上限は1秒以上。docs/01 の「1手10秒以内」以下に設定する
     think_budget_sec: float = Field(default=10.0, ge=1.0, le=10.0)  # (仮)

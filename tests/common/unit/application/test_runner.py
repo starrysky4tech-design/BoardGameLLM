@@ -1,5 +1,7 @@
 """AgentRunner の実行ループ。全 StopReason の経路で、操作が送られる/送られないことを確かめる。"""
 
+from typing import Any
+
 import pytest
 from tests.common.support.fake_game import (
     ArrayEqualDetector,
@@ -375,3 +377,133 @@ def test_distinct_frames_are_all_different() -> None:
     detector = ArrayEqualDetector()
 
     assert all(detector.changed(a, b) for i, a in enumerate(frames) for b in frames[i + 1 :])
+
+
+def _with_recovery(h: Any, *, limit: int, restores: bool = True) -> list[str]:
+    """executor に recover を足し、呼ばれた順の記録を返す。"""
+    calls: list[str] = []
+    executor = h.plugin.executor()
+
+    def recover(io: object, result: object) -> bool:
+        calls.append("recover")
+        return restores
+
+    executor.recover = recover
+    h.runner._config = RunnerConfig(recovery_limit=limit)
+    h.runner._guard = SafetyGuard(h.runner._config, h.flag)
+    return calls
+
+
+class TestRecovery:
+    """実行の失敗から、止まらずに続ける(.steering の設計「失敗の回復」)。"""
+
+    def _harness(self, script: list[Any], **kwargs: Any) -> Any:
+        return build(script, config=RunnerConfig(recovery_limit=3), **kwargs)
+
+    def test_a_failure_before_any_input_is_retried_after_re_observing(self) -> None:
+        h = self._harness([playable(0), playable(0), rec(UiKind.GAME_OVER, state=1)])
+        h.plugin.executor().fail_first = 1
+        h.plugin.executor().fail_with_actions = False
+
+        summary = h.run()
+
+        assert summary.stop_reason is StopReason.GAME_OVER
+        assert summary.steps == 1
+        assert [r["kind"] for r in summary.recoveries] == ["retry"]
+        assert summary.recoveries[0]["reason"] == "入力前の失敗"
+        assert h.sink.actions_sent == 1  # 失敗した試みの入力は、記録の手に混ぜない
+
+    def test_without_a_limit_the_first_failure_still_stops(self) -> None:
+        h = build([playable(0)])  # recovery_limit の既定は 0
+        h.plugin.executor().fail_first = 1
+
+        summary = h.run()
+
+        assert summary.stop_reason is StopReason.UNKNOWN_SCREEN
+        assert summary.detail == "途中で失敗"
+        assert summary.recoveries == []
+
+    def test_a_second_failure_of_the_same_move_undoes_and_excludes_it(self) -> None:
+        h = self._harness(
+            [playable(0), playable(0), playable(0), rec(UiKind.GAME_OVER, state=1)],
+            frames=distinct_frames(8),
+        )
+        h.plugin.executor().fail_first = 2
+        calls = _with_recovery(h, limit=3)
+
+        summary = h.run()
+
+        # 偽のゲームは手が 1 つだけなので、外すと候補が尽きて止まる(別の手が無いとき、無理に押さない)
+        assert calls == ["recover"]
+        assert [r["kind"] for r in summary.recoveries] == ["retry", "undo+exclude"]
+        assert summary.stop_reason is StopReason.UNKNOWN_SCREEN
+        assert summary.detail == "all_moves_failed"
+
+    def test_stops_when_the_executor_cannot_restore_the_board(self) -> None:
+        h = self._harness([playable(0), playable(0), playable(0)], frames=distinct_frames(8))
+        h.plugin.executor().fail_first = 2
+        calls = _with_recovery(h, limit=3, restores=False)
+
+        summary = h.run()
+
+        assert calls == ["recover"]
+        assert summary.stop_reason is StopReason.UNKNOWN_SCREEN
+        assert summary.detail == "途中で失敗;recover_failed"
+
+    def test_stops_after_the_limit_of_consecutive_failures(self) -> None:
+        h = build(
+            [playable(0)] * 5, config=RunnerConfig(recovery_limit=2), frames=distinct_frames(8)
+        )
+        h.plugin.executor().fails = True
+        h.plugin.executor().fail_with_actions = False
+        h.plugin.executor().fail_first = 99
+
+        summary = h.run()
+
+        assert summary.stop_reason is StopReason.UNKNOWN_SCREEN
+        assert len(summary.recoveries) == 2
+
+    def test_unreadable_screen_is_waited_out_without_input(self) -> None:
+        h = self._harness(
+            [rec(UiKind.UNKNOWN, state=None), playable(0), rec(UiKind.GAME_OVER, state=1)]
+        )
+
+        summary = h.run()
+
+        assert summary.stop_reason is StopReason.GAME_OVER
+        assert [r["kind"] for r in summary.recoveries] == ["re-observe"]
+        assert h.sleeps == [RunnerConfig().wait_poll_sec]
+
+    def test_forbidden_screen_is_never_waited_out(self) -> None:
+        h = self._harness([rec(UiKind.FORBIDDEN, state=None), playable(0)])
+
+        summary = h.run()
+
+        assert summary.stop_reason is StopReason.FORBIDDEN_SCREEN
+        assert summary.recoveries == []
+
+    def test_success_forgets_earlier_failures(self) -> None:
+        # 失敗 → 回復 → 成功 → 失敗 → 回復 → 成功: 連続していないので、上限 1 でも止まらない
+        h = build(
+            [playable(0), playable(0), playable(1), playable(1), rec(UiKind.GAME_OVER, state=2)],
+            config=RunnerConfig(recovery_limit=2),
+            frames=distinct_frames(8),
+        )
+        h.plugin.executor().fail_first = 1
+        h.plugin.executor().fail_with_actions = False
+        calls = {"n": 0}
+        original = h.plugin.executor().execute
+
+        def flaky(io: Any, state: int, move: Any) -> Any:
+            calls["n"] += 1
+            if calls["n"] == 3:  # 2 手目の最初の試みも失敗させる
+                h.plugin.executor().fail_first = 1
+            return original(io, state, move)
+
+        h.plugin.executor().execute = flaky  # type: ignore[method-assign]
+
+        summary = h.run()
+
+        assert summary.stop_reason is StopReason.GAME_OVER
+        assert summary.steps == 2
+        assert len(summary.recoveries) == 2

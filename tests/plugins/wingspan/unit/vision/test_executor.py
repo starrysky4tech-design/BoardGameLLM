@@ -12,7 +12,7 @@ import cv2
 import numpy as np
 import pytest
 
-from bglm.core.models import Drag, Frame, HoldDrag, InputAction, Point
+from bglm.core.models import Drag, ExecutionResult, Frame, HoldDrag, InputAction, Point, Tap
 from bglm.plugins.wingspan.logic.cards import default_table
 from bglm.plugins.wingspan.logic.goals import all_goal_tiles
 from bglm.plugins.wingspan.logic.models import Food, Habitat, PlacedBird, Placement, PlayerBoard
@@ -38,6 +38,7 @@ from bglm.plugins.wingspan.logic.state import (
 from bglm.plugins.wingspan.vision import layout
 from bglm.plugins.wingspan.vision.executor import WingspanExecutor, press
 from bglm.plugins.wingspan.vision.hand import card_point
+from bglm.plugins.wingspan.vision.screens import undo_visible
 from bglm.plugins.wingspan.vision.tracker import Tracker
 
 F, G, W = Habitat.FOREST, Habitat.GRASSLAND, Habitat.WETLAND
@@ -639,4 +640,52 @@ def test_play_bird_stops_when_the_hand_does_not_match() -> None:
         and result.reason is not None
         and result.reason.startswith("hand_mismatch")
     )
+    assert io.actions == []
+
+
+def _image(name: str) -> np.ndarray:
+    image = cv2.imread(str(DATA / f"{name}.png"))
+    assert image is not None
+    return image
+
+
+@needs_real
+@pytest.mark.parametrize(
+    "name", ["275_lay", "270_eggs", "285", "119_mat", "255_draw", "460_choose_habitat_shifted"]
+)
+def test_undo_arrow_is_visible_on_cancellable_prompts(name: str) -> None:
+    # 案内のある保存画面 15 枚(実機 2026-12-21)のうち代表。取り消せる案内は左下の矢印が赤い
+    assert undo_visible(_image(name))
+
+
+@needs_real
+@pytest.mark.parametrize("name", ["274", "290", "297_hand6", "131_mat", "029_tab1", "233_opp"])
+def test_undo_arrow_is_not_visible_without_a_prompt(name: str) -> None:
+    assert not undo_visible(_image(name))
+
+
+@needs_real
+@pytest.mark.parametrize(("name", "x"), [("275_lay", 162), ("460_choose_habitat_shifted", 119)])
+def test_recover_presses_undo_only_when_the_arrow_is_visible(name: str, x: int) -> None:
+    io = FakeIo(_image(name))
+    result = ExecutionResult(False, "step_1_failed:x", (Tap(Point(1, 1)),))
+
+    ok = executor(["prompt:lay_eggs", "mat"]).recover(io, result)
+
+    assert ok and len(io.actions) == 1 and is_press(io.actions[0], x, 987)
+
+
+@needs_real
+def test_recover_does_not_press_when_undo_is_not_available() -> None:
+    io = FakeIo(_image("274"))  # 盤だけ(案内なし)
+    result = ExecutionResult(False, "x", (Tap(Point(1, 1)),))
+
+    assert executor(["mat"]).recover(io, result)
+    assert io.actions == []
+
+
+def test_recover_gives_up_when_the_screen_never_settles() -> None:
+    io = FakeIo()
+
+    assert not executor(["unknown"]).recover(io, ExecutionResult(False, "x"))
     assert io.actions == []
