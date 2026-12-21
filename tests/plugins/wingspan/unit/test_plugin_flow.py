@@ -256,10 +256,12 @@ def test_supports_marks_unmeasured_moves() -> None:
     assert not ex.supports(state, ConvertCard("ミサゴ")) and not ex.supports(state, TuckCard("x"))
     single = PlayBird("クロズキンアメリカムシクイ", F, (2, 0, 0, 0, 0))
     two = PlayBird("コマツグミ", F, (0, 0, 0, 1, 0))  # 森林・草原の札(生息地の選択が出る)
-    three = PlayBird("ヒメウタスズメ", F, (1, 1, 0, 0, 0))  # 3 つの生息地の札(3 択の位置は未測定)
+    three = PlayBird(
+        "ヒメウタスズメ", F, (1, 1, 0, 0, 0)
+    )  # 3 つの生息地の札(3 択の位置は画面 461 から求めた)
     with_eggs = replace(single, egg_from=(Placement(F, 0),))
     assert ex.supports(state, single) and ex.supports(state, two) and ex.supports(state, with_eggs)
-    assert not ex.supports(state, three)
+    assert ex.supports(state, three)
 
 
 def test_strategy_only_chooses_among_supported_moves() -> None:

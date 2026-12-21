@@ -608,7 +608,7 @@ class WingspanExecutor:
         """この手を、実機で実行できるか(位置を測った手か)。思考がこの手だけから選ぶために使う。"""
         match move:
             case PlayBird():
-                return len(self._table.bird(move.card).habitats) <= 2  # 3 択の生息地の選択は未測定
+                return True
             case UsePower():
                 power = pending_power(state, self._table)
                 return power is not None and power.kind in DEVICE_POWER_PROMPTS
@@ -683,9 +683,8 @@ class WingspanExecutor:
             )
         else:
             choose = frozenset({f"prompt:{PromptKind.CHOOSE_HABITAT.value}"})
-            if len(options) != 2:
-                raise UnsupportedError("choose_habitat_3")  # 3 択の位置は未測定
-            x = layout.HABITAT_CHOICE_XS[options.index(move.habitat)]
+            xs = layout.HABITAT_CHOICE_XS if len(options) == 2 else layout.HABITAT_CHOICE3_XS
+            x = xs[options.index(move.habitat)]
             steps.append(Step(drag(start, target), pause=2.0))
             steps.append(retry)
             steps.append(

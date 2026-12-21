@@ -497,12 +497,17 @@ def test_play_bird_with_a_two_habitat_card_selects_the_habitat_first() -> None:
     assert is_press(io2.actions[1], layout.HABITAT_CHOICE_XS[0], layout.HABITAT_CHOICE_Y)
 
 
-def test_three_habitat_card_is_unsupported() -> None:
+@pytest.mark.parametrize("habitat", [Habitat.FOREST, Habitat.GRASSLAND, Habitat.WETLAND])
+def test_three_habitat_card_presses_its_choice(habitat: Habitat) -> None:
+    # 3 択の位置は、画面 461(ずれ −43)の実測 1672・1815・1960 から、基準の値を求めた(RESULT.md §23)
     mine = board(hand=("ヒメウタスズメ",), bonus=("草原管理者",), food=(1, 1, 0, 0, 0))
-    result = executor(["mat"]).execute(
-        FakeIo(), state_with(mine), PlayBird("ヒメウタスズメ", F, (1, 1, 0, 0, 0))
-    )
-    assert not result.success and result.reason == "unsupported:choose_habitat_3"
+    io = FakeIo()
+    names = ["mat"] + ["prompt:choose_habitat"] * 3 + ["prompt:pay_food"]
+    move = PlayBird("ヒメウタスズメ", habitat, (1, 1, 0, 0, 0))
+    assert executor(names).execute(io, state_with(mine), move).success
+    index = (F, G, W).index(habitat)
+    assert is_press(io.actions[1], layout.HABITAT_CHOICE3_XS[index], layout.HABITAT_CHOICE_Y)
+    assert is_press(io.actions[2], *layout.CONFIRM)
 
 
 def test_unimplemented_moves_are_unsupported() -> None:
