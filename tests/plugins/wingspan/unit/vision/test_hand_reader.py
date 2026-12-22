@@ -12,7 +12,12 @@ import pytest
 from bglm.core.models import Frame, InputAction, Point, Tap
 from bglm.plugins.wingspan.logic.models import UNKNOWN_CARD
 from bglm.plugins.wingspan.vision.hand import card_point
-from bglm.plugins.wingspan.vision.hand_reader import read_hand_names, read_zoom_name
+from bglm.plugins.wingspan.vision.hand_reader import (
+    close_stray_zoom,
+    read_hand_names,
+    read_zoom_name,
+    stray_zoom_x,
+)
 from bglm.plugins.wingspan.vision.ocr import JAPANESE_REC_MODEL, japanese_reader
 
 DATA = Path("datasets/raw/wingspan/feasibility")
@@ -133,3 +138,59 @@ def test_real_board_bird_name_is_not_read_as_a_hand_card_when_the_zoom_did_not_o
         read_zoom_name(board, japanese_reader(scale=2), pool) == "オウゴンヒワ"
     )  # 基準が無いと取り違える
     assert read_zoom_name(board, japanese_reader(scale=2), pool, board) == UNKNOWN_CARD
+
+
+def _real(name: str) -> np.ndarray | None:
+    path = DATA / f"{name}.png"
+    return cv2.imread(str(path)) if path.exists() else None
+
+
+def test_a_stray_hand_zoom_is_found_by_its_center() -> None:
+    # 486: 手札 8 枚で拡大が残ったまま手番になった(実機 2026-12-22)。483: 最後の札を押して拡大した。485: 閉じた後
+    zoom, last, closed = (
+        _real("486_hand_zoom_left_stuck"),
+        _real("483_tap_hand_card"),
+        _real("485_closed"),
+    )
+    if zoom is None or last is None or closed is None:
+        pytest.skip("実画面が無い")
+    assert stray_zoom_x(zoom) == pytest.approx(636, abs=15)
+    assert stray_zoom_x(last) == pytest.approx(1052, abs=15)
+    assert stray_zoom_x(closed) is None
+
+
+class StrayZoomIo:
+    """拡大が残った盤の偽の端末。拡大の中心に最も近い札を押すと閉じる。"""
+
+    def __init__(self, zoom: np.ndarray, closed: np.ndarray, closes_at: int) -> None:
+        self.zoom, self.closed, self.closes_at = zoom, closed, closes_at
+        self.open = True
+        self.taps: list[Point] = []
+
+    def capture(self) -> Frame:
+        return Frame.from_image(self.zoom if self.open else self.closed, datetime(2026, 12, 22))
+
+    def perform(self, action: InputAction) -> None:
+        assert isinstance(action, Tap)
+        self.taps.append(action.at)
+        if action.at.x == self.closes_at:
+            self.open = False
+
+
+def test_closing_a_stray_zoom_taps_the_card_nearest_to_its_center() -> None:
+    zoom, closed = _real("486_hand_zoom_left_stuck"), _real("485_closed")
+    if zoom is None or closed is None:
+        pytest.skip("実画面が無い")
+    near = card_point(8, 3)  # 中心 636 に最も近い札(666)
+    io = StrayZoomIo(zoom, closed, closes_at=near[0])
+    assert close_stray_zoom(io, 8, lambda _image: True, sleep=lambda _s: None)
+    assert io.taps == [Point(*near)]
+
+
+def test_a_zoom_on_a_prompt_board_is_left_alone() -> None:
+    zoom, closed = _real("486_hand_zoom_left_stuck"), _real("485_closed")
+    if zoom is None or closed is None:
+        pytest.skip("実画面が無い")
+    io = StrayZoomIo(zoom, closed, closes_at=-1)
+    assert close_stray_zoom(io, 8, lambda _image: False, sleep=lambda _s: None)
+    assert io.taps == []  # 案内の盤では、拡大は正規に出る。押さない

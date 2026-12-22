@@ -51,7 +51,7 @@ from bglm.plugins.wingspan.vision.dialogs import (
 )
 from bglm.plugins.wingspan.vision.digits import Glyph
 from bglm.plugins.wingspan.vision.feeder import UNKNOWN_FACE, feeder_faces
-from bglm.plugins.wingspan.vision.hand_reader import read_hand_names
+from bglm.plugins.wingspan.vision.hand_reader import close_stray_zoom, read_hand_names
 from bglm.plugins.wingspan.vision.mat import Image, LineReader, SingleLineReader
 from bglm.plugins.wingspan.vision.names import match_name
 from bglm.plugins.wingspan.vision.ocr import japanese_line_reader, japanese_reader
@@ -157,6 +157,11 @@ _SKIP_PROMPTS = frozenset(
         PromptKind.UNKNOWN,
     }
 )
+
+
+def _is_plain_board(image: Image) -> bool:
+    info = classify(image)
+    return info.kind is ScreenKind.MAT and not info.prompt
 
 
 def initial_tracked_state(
@@ -308,6 +313,11 @@ class WingspanRecognizer:
         if tracked is None:
             result = self._bootstrap(io)
         else:
+            board = tracked.players[self._me]
+            # 札を押していないのに手札の拡大が残っていると、盤の鳥が隠れて読み違え、盤の押下もふさがれる。先に閉じる
+            close_stray_zoom(
+                io, len(board.bonus) + len(board.hand), _is_plain_board, sleep=self._sleep
+            )
             result = self.recognize(io.capture().image, tracked)
             for _ in range(UNKNOWN_RETRIES):
                 if result.ui.kind is not UiKind.UNKNOWN:

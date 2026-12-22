@@ -29,6 +29,17 @@ CLOSE_WAIT_SEC = 1.3
 CLOSE_TRIES = 3
 CHANGED_MIN = 30  # 拡大前との画素差がこれ以上の画素を、拡大した札として扱う
 CHANGED_GROW = 15  # 札の内側の文字の隙間を埋める膨張(画素)
+STRAY_BAND = (
+    768,
+    798,
+)  # 拡大した札の下半分が通る帯(盤の鳥の札は 760 で終わり、手札の扇は 830 から始まる)
+STRAY_X = (360, 2000)
+STRAY_PAPER_COLUMN_MIN = 0.25  # 帯の中で、紙の色の画素がこの割合以上の列を、拡大した札の列とする
+STRAY_COLUMNS = (
+    250,
+    420,
+)  # 拡大した札の列の数(実機 2026-12-22: 310、329、337。札の中の文字や絵で、全幅より少ない)
+STRAY_TRIES = 4
 SAME_MAX = 6.0  # 拡大前との平均の画素差がこれ以下なら、閉じている(水面の揺れは数程度)
 
 
@@ -106,3 +117,53 @@ def _close_zoom(io: GameIo, card: Point, baseline: Image, sleep: Callable[[float
         if is_same_as(io.capture().image, baseline):
             return True
     return False
+
+
+def stray_zoom_x(image: Image) -> int | None:
+    """札を押していないのに残っている手札の拡大(盤の上に重なる)の中心の x。無ければ None。
+
+    実機 2026-12-22: 手札が 8 枚のとき、拡大が出たまま手番になり、盤の押下がふさがれて停止した。案内が出ている盤では、
+    差し込みなどで札の拡大が正規に出るので、案内の無い盤だけで呼ぶ。
+    """
+    y0, y1 = STRAY_BAND
+    x0, x1 = STRAY_X
+    patch = image[y0:y1, x0:x1].astype(np.int16)
+    b, g, r = patch[..., 0], patch[..., 1], patch[..., 2]
+    paper = (r >= 170) & (g >= 155) & (b >= 100) & (r - b >= 15) & (r - b <= 120)
+    columns = np.flatnonzero(paper.mean(axis=0) >= STRAY_PAPER_COLUMN_MIN)
+    if not STRAY_COLUMNS[0] <= len(columns) <= STRAY_COLUMNS[1]:
+        return None
+    if int(columns[-1] - columns[0]) > STRAY_COLUMNS[1] + 100:
+        return None  # 離れた場所に紙がある(別の画面の要素)
+    return int((columns[0] + columns[-1]) // 2) + x0
+
+
+def close_stray_zoom(
+    io: GameIo,
+    count: int,
+    is_plain_board: Callable[[Image], bool],
+    sleep: Callable[[float], None] = time.sleep,
+) -> bool:
+    """残っている拡大を、拡大の中心に近い札をタップして閉じる。閉じられた(または無かった)なら True。
+
+    どの札の拡大かは画面から分からないので、近い順に押す。別の札を押すと、その札の拡大が開くので、
+    次の観測で中心が変われば、またその札を押して閉じる。count は手札(ボーナスを含む)の枚数。
+    """
+    tried: set[int] = set()
+    for _ in range(STRAY_TRIES):
+        image = io.capture().image
+        if not is_plain_board(image):
+            return True  # 案内の盤などでは、拡大は正規に出る
+        center = stray_zoom_x(image)
+        if center is None:
+            return True
+        points = [card_point(count, i) for i in range(count)]
+        order = sorted(range(count), key=lambda i: abs(points[i][0] - center))
+        index = next((i for i in order if i not in tried), None)
+        if index is None:
+            return False
+        tried.add(index)
+        io.perform(Tap(Point(*points[index])))
+        sleep(CLOSE_WAIT_SEC)
+    image = io.capture().image
+    return not is_plain_board(image) or stray_zoom_x(image) is None
