@@ -525,6 +525,8 @@ class WingspanRecognizer:
             ack = "confirm"
         elif read.kind is PromptKind.POWER_ROLL:
             ack = "roll"
+        elif read.kind is PromptKind.POWER_LOOK:
+            ack = "look"
         elif read.kind in _SKIP_PROMPTS:
             ack = "skip"
         else:

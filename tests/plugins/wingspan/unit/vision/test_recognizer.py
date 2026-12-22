@@ -196,6 +196,10 @@ def test_confirm_style_prompts_become_ack_states() -> None:
     roll = recognizer(japanese_reader()).recognize(image("473_roll_power_prompt"), previous_state())
     assert roll.ui.screen == "prompt:power_roll"
     assert roll.state is not None and roll.state.ack == "roll"
+    # 山札の一番上の札を見る能力(クラークカイツブリ)は、山札を押して確定する手
+    look = recognizer(japanese_reader()).recognize(image("476_look_top_prompt"), previous_state())
+    assert look.ui.screen == "prompt:power_look"
+    assert look.state is not None and look.state.ack == "look"
 
 
 @needs_real

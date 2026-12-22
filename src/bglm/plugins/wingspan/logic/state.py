@@ -221,6 +221,11 @@ class AckRoll:
 
 
 @dataclass(frozen=True)
+class AckLook:
+    """「山札の一番上の札を見る」能力の案内を、山札を押して札をめくり、確定で閉じる(結果は次の観測で画面から読む。実機 2026-12-22)。"""
+
+
+@dataclass(frozen=True)
 class AckMatView:
     """生息地の表示(新しい対局の始まりの既定)を、全体ボードの表示に切り替える。実行する手は全体ボードの座標を前提にする。"""
 
@@ -252,6 +257,7 @@ Move = (
     | AckConfirm
     | AckSkip
     | AckRoll
+    | AckLook
     | AckRound
     | AckMatView
 )

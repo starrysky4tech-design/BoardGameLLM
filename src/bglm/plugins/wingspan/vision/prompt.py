@@ -45,6 +45,7 @@ class PromptKind(StrEnum):
     POWER_GAIN = "power_gain"  # 共通在庫から獲得する
     DRAW_DECK = "draw_deck"  # 山札から引く(山札だけが選べる。能力で全員が引く)
     POWER_ROLL = "power_roll"  # 餌箱の外のダイスをすべて振る(アカケアシノスリなど。実機 2026-12-22)
+    POWER_LOOK = "power_look"  # 山札の一番上の札を見る(翼長が小さければ差し込む。クラークカイツブリなど。実機 2026-12-22)
     POWER_MOVE = "power_move"  # 別の生息地に移動させる(未実装の能力)
     NOTHING_TO_DO = "nothing_to_do"  # 産卵できる鳥がいません。このアクションをスキップしてください(実行できる対象が無い)
     UNKNOWN = "unknown"
@@ -56,6 +57,7 @@ _RULES: tuple[tuple[PromptKind, tuple[str, ...]], ...] = (
     (PromptKind.POWER_FEEDER_CACHE, ("それをこの鳥の上に蓄えてもよい",)),
     (PromptKind.POWER_GAIN_CACHE, ("共通在庫から獲得してこのカードに蓄える",)),
     (PromptKind.POWER_ROLL, ("すべて振る",)),
+    (PromptKind.POWER_LOOK, ("山札の", "を見る", "差し込む")),
     (PromptKind.POWER_MOVE, ("別の生息地に移動させる",)),
     (PromptKind.POWER_GAIN, ("共通在庫から獲得する",)),
     (
@@ -128,6 +130,7 @@ _POWER_PROMPTS = frozenset(
         PromptKind.POWER_GAIN,
         PromptKind.POWER_MOVE,
         PromptKind.POWER_ROLL,
+        PromptKind.POWER_LOOK,
         PromptKind.TUCK,
         PromptKind.UNKNOWN,  # 実装していない能力の案内は、文言が決まらない(スキップで進める)
     }

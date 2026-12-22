@@ -18,6 +18,7 @@ from bglm.plugins.wingspan.logic.goals import all_goal_tiles
 from bglm.plugins.wingspan.logic.models import Food, Habitat, PlacedBird, Placement, PlayerBoard
 from bglm.plugins.wingspan.logic.state import (
     AckConfirm,
+    AckLook,
     AckRoll,
     Decline,
     DrawCards,
@@ -547,6 +548,13 @@ def test_roll_power_presses_the_roll_button_then_confirms() -> None:
     io = FakeIo()
     assert executor(["prompt:power_roll"]).execute(io, state_of(ack="roll"), AckRoll()).success
     assert is_press(io.actions[0], *layout.ROLL_POWER)
+    assert is_press(io.actions[1], *layout.CONFIRM)
+
+
+def test_look_power_taps_the_deck_then_confirms() -> None:
+    io = FakeIo()
+    assert executor(["prompt:power_look"]).execute(io, state_of(ack="look"), AckLook()).success
+    assert is_press(io.actions[0], *layout.LOOK_DECK)
     assert is_press(io.actions[1], *layout.CONFIRM)
 
 

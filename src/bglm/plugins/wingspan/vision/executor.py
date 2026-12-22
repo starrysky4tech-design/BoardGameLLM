@@ -34,6 +34,7 @@ from bglm.plugins.wingspan.logic.powers import pending_power
 from bglm.plugins.wingspan.logic.rules import WingspanRules
 from bglm.plugins.wingspan.logic.state import (
     AckConfirm,
+    AckLook,
     AckMatView,
     AckRoll,
     AckRound,
@@ -414,6 +415,12 @@ class WingspanExecutor:
                 ]
             case AckSkip():
                 return self._plan(io, state, SkipPower())
+            case AckLook():
+                # 山札を押すと一番上の札がめくれて、確定の ▶ が押せるようになる。確定で、差し込むか捨てるかが決まる
+                return [
+                    Step(press(*layout.LOOK_DECK), pause=3.0),
+                    Step(self._hud_press(*layout.CONFIRM), pause=2.0),
+                ]
             case AckRoll():
                 # 振るボタンを押すと出目が出て、確定の ▶ が押せるようになる。確定を押すと蓄えるかどうかが決まる
                 return [
@@ -677,6 +684,7 @@ class WingspanExecutor:
                 | AckConfirm()
                 | AckSkip()
                 | AckRoll()
+                | AckLook()
                 | AckRound()
                 | AckMatView()
                 | KeepSetup()

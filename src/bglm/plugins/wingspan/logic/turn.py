@@ -34,6 +34,7 @@ from bglm.plugins.wingspan.logic.payment import minimal_payments
 from bglm.plugins.wingspan.logic.rounds import end_turn
 from bglm.plugins.wingspan.logic.state import (
     AckConfirm,
+    AckLook,
     AckMatView,
     AckRoll,
     AckRound,
@@ -130,6 +131,7 @@ _ACK_MOVES: dict[str, Move] = {
     "confirm": AckConfirm(),
     "skip": AckSkip(),
     "roll": AckRoll(),
+    "look": AckLook(),
     "round": AckRound(),
     "mat_view": AckMatView(),
 }
@@ -270,7 +272,9 @@ def _keep_setup(state: WingspanState, move: KeepSetup) -> WingspanState:
 
 
 def apply_move(state: WingspanState, table: CardTable, move: Move) -> WingspanState:
-    if isinstance(move, AckTurnStart | AckConfirm | AckSkip | AckRoll | AckRound | AckMatView):
+    if isinstance(
+        move, AckTurnStart | AckConfirm | AckSkip | AckRoll | AckLook | AckRound | AckMatView
+    ):
         return replace(
             state, ack=""
         )  # 確認の画面を閉じるだけ。盤は変わらない(次の観測で画面から読む)

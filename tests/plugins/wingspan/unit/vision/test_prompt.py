@@ -59,6 +59,10 @@ MEASURED = [
         "餌箱の外にある をすべて振る。出目に が1 / つでもあるなら、 を1個この鳥の上に蓄える。",
         P.POWER_ROLL,
     ),
+    (
+        "クラ 5かく山札のを見る。75冊の場合、そ 61CMれをこの鳥の後ろに差し込む。そう でない場合は捨てる。",
+        P.POWER_LOOK,
+    ),
 ]
 
 
@@ -98,6 +102,8 @@ REAL = [
     ("163a", P.POWER_FEEDER_CACHE),
     ("160_tuck_ok", P.POWER_GAIN),
     ("136_ok", P.POWER_MOVE),
+    ("476_look_top_prompt", P.POWER_LOOK),  # クラークカイツブリ。山札の一番上を見る
+    ("475_look_top_after_tap", P.POWER_LOOK),  # めくった後(案内は同じ)
     ("473_roll_power_prompt", P.POWER_ROLL),  # アカケアシノスリ。振る前
     ("472_roll_power_after_roll", P.POWER_ROLL),  # 振った後(出目と結果が出ても、案内は同じ)
 ]
