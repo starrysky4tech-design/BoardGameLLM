@@ -227,7 +227,7 @@ def test_ack_moves_press_the_right_places_and_only_on_the_right_screens() -> Non
         .execute(io, state, AckTurnStart())
         .success
     )
-    assert is_press(io.actions[0], 1600, 700)
+    assert is_press(io.actions[0], 1216, 650)
     io = FakeIo()
     assert executor(["prompt:power_gain", "mat"]).execute(io, state, AckConfirm()).success
     assert is_press(io.actions[0], *layout.CONFIRM)
