@@ -35,6 +35,7 @@ from bglm.plugins.wingspan.logic.rules import WingspanRules
 from bglm.plugins.wingspan.logic.state import (
     AckConfirm,
     AckMatView,
+    AckRoll,
     AckRound,
     AckSkip,
     AckTurnStart,
@@ -413,6 +414,12 @@ class WingspanExecutor:
                 ]
             case AckSkip():
                 return self._plan(io, state, SkipPower())
+            case AckRoll():
+                # 振るボタンを押すと出目が出て、確定の ▶ が押せるようになる。確定を押すと蓄えるかどうかが決まる
+                return [
+                    Step(self._hud_press(*layout.ROLL_POWER), pause=3.0),
+                    Step(self._hud_press(*layout.CONFIRM), pause=2.0),
+                ]
         raise UnsupportedError(type(move).__name__)
 
     _dx = 0  # 直近の _plan で測った、パネルの横のずれ
@@ -669,6 +676,7 @@ class WingspanExecutor:
                 | AckTurnStart()
                 | AckConfirm()
                 | AckSkip()
+                | AckRoll()
                 | AckRound()
                 | AckMatView()
                 | KeepSetup()

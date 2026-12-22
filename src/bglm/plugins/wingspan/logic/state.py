@@ -216,6 +216,11 @@ class AckSkip:
 
 
 @dataclass(frozen=True)
+class AckRoll:
+    """「餌箱の外のダイスをすべて振る」能力の案内を、振って確定で閉じる(結果は次の観測で画面から読む。実機 2026-12-22)。"""
+
+
+@dataclass(frozen=True)
 class AckMatView:
     """生息地の表示(新しい対局の始まりの既定)を、全体ボードの表示に切り替える。実行する手は全体ボードの座標を前提にする。"""
 
@@ -246,6 +251,7 @@ Move = (
     | AckTurnStart
     | AckConfirm
     | AckSkip
+    | AckRoll
     | AckRound
     | AckMatView
 )

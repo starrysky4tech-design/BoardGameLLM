@@ -523,6 +523,8 @@ class WingspanRecognizer:
             return Recognition(UiState(UiKind.PLAYABLE, screen), state, 1.0)
         if read.kind in _CONFIRM_PROMPTS:
             ack = "confirm"
+        elif read.kind is PromptKind.POWER_ROLL:
+            ack = "roll"
         elif read.kind in _SKIP_PROMPTS:
             ack = "skip"
         else:

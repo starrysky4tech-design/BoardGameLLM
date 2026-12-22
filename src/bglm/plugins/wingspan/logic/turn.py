@@ -35,6 +35,7 @@ from bglm.plugins.wingspan.logic.rounds import end_turn
 from bglm.plugins.wingspan.logic.state import (
     AckConfirm,
     AckMatView,
+    AckRoll,
     AckRound,
     AckSkip,
     AckTurnStart,
@@ -128,6 +129,7 @@ _ACK_MOVES: dict[str, Move] = {
     "turn_start": AckTurnStart(),
     "confirm": AckConfirm(),
     "skip": AckSkip(),
+    "roll": AckRoll(),
     "round": AckRound(),
     "mat_view": AckMatView(),
 }
@@ -268,7 +270,7 @@ def _keep_setup(state: WingspanState, move: KeepSetup) -> WingspanState:
 
 
 def apply_move(state: WingspanState, table: CardTable, move: Move) -> WingspanState:
-    if isinstance(move, AckTurnStart | AckConfirm | AckSkip | AckRound | AckMatView):
+    if isinstance(move, AckTurnStart | AckConfirm | AckSkip | AckRoll | AckRound | AckMatView):
         return replace(
             state, ack=""
         )  # 確認の画面を閉じるだけ。盤は変わらない(次の観測で画面から読む)

@@ -192,6 +192,10 @@ def test_confirm_style_prompts_become_ack_states() -> None:
     # 未実装の能力(別の生息地へ移す)は、スキップする手
     skip = recognizer(japanese_reader()).recognize(image("136_ok"), previous_state())
     assert skip.state is not None and skip.state.ack == "skip"
+    # 餌箱の外のダイスを振る能力(アカケアシノスリ。実機 2026-12-22)は、振って確定する手
+    roll = recognizer(japanese_reader()).recognize(image("473_roll_power_prompt"), previous_state())
+    assert roll.ui.screen == "prompt:power_roll"
+    assert roll.state is not None and roll.state.ack == "roll"
 
 
 @needs_real

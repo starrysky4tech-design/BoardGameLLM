@@ -29,6 +29,7 @@ from bglm.plugins.wingspan.logic.rules import WingspanRules
 from bglm.plugins.wingspan.logic.state import (
     AckConfirm,
     AckMatView,
+    AckRoll,
     AckRound,
     AckSkip,
     AckTurnStart,
@@ -123,6 +124,7 @@ def test_ack_state_offers_only_its_ack_move_and_clears_without_touching_the_boar
         "turn_start": AckTurnStart(),
         "confirm": AckConfirm(),
         "skip": AckSkip(),
+        "roll": AckRoll(),
         "round": AckRound(),
         "mat_view": AckMatView(),
     }
