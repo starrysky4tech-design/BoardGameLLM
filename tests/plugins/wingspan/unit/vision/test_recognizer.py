@@ -383,6 +383,18 @@ def test_feeder_cache_prompt_without_a_pending_decision_is_skipped() -> None:
 
 
 @needs_real
+def test_discard_egg_prompt_without_a_pending_decision_is_skipped() -> None:
+    # 501: シロエリガラスの能力(未実装。卵を捨ててもよい)。追跡の決定は無いので、スキップする(実機 2026-12-22)
+    if not JAPANESE_REC_MODEL.exists():
+        pytest.skip("日本語の認識モデルが無い")
+    result = recognizer(japanese_reader()).recognize(
+        image("501_discard_egg_power_prompt"), previous_state()
+    )
+    assert result.ui.kind is UiKind.PLAYABLE and result.ui.screen == "prompt:discard_egg"
+    assert result.state is not None and result.state.ack == "skip" and result.state.queue == ()
+
+
+@needs_real
 def test_tuck_prompt_without_a_pending_decision_is_skipped() -> None:
     # 478: 産卵できない産卵を飛ばした後、行の能力(コマツグミ)の「手札からカードを差し込む」が出た。追跡の決定は無い(実機 2026-12-22)
     if not JAPANESE_REC_MODEL.exists():

@@ -157,6 +157,7 @@ _SKIP_PROMPTS = frozenset(
         PromptKind.POWER_MOVE,
         PromptKind.NOTHING_TO_DO,
         PromptKind.TUCK,
+        PromptKind.DISCARD_EGG,  # 追跡の決定が無いなら、未実装の能力(シロエリガラス: 卵を捨てて餌 2 個。実機 2026-12-22)
         PromptKind.UNKNOWN,
     }
 )
