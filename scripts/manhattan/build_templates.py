@@ -32,6 +32,24 @@ BOMBS = {
     "split_pea": ("011_start", 1),
     "dear_john": ("011_start", 2),
 }
+# 画面の種類の目印を切り出す画面
+SCREEN_SOURCES = {
+    "main_menu": "001_launch",
+    "offline_menu": "005_offline",
+    "setup": "006_newgame",
+    "construction": "029_construction",
+    "gear_menu": "033_gear",
+    "quit_confirm": "037_after_quit",
+    "log": "016_log",
+    "buttons": "011_start",
+}
+# 飛行機の目盛りの駒: (画面, 中心 x, 中心 y)。024 は盤が 172 上にずれている
+MARKERS = {
+    "green_fighter": ("011_start", 170, 316),
+    "green_bomber": ("011_start", 170, 365),
+    "blue_fighter": ("024_placed3", 1062, 791),
+    "blue_bomber": ("024_placed3", 1062, 839),
+}
 
 
 def crop(screen: str, x: int, y: int, size: tuple[int, int], out: Path) -> None:
@@ -61,6 +79,12 @@ def main() -> None:
     for name, (screen, i) in BOMBS.items():
         at = layout.OFFERED[i]
         crop(screen, at.x, at.y, layout.CARD_SIZE, OUT / "bombs" / f"{name}.png")
+    for name, screen in SCREEN_SOURCES.items():
+        x0, y0, x1, y1 = layout.SCREEN_MARKS[name]
+        center, size = ((x0 + x1) // 2, (y0 + y1) // 2), (x1 - x0, y1 - y0)
+        crop(screen, center[0], center[1], size, OUT / "screens" / f"{name}.png")
+    for name, (screen, x, y) in MARKERS.items():
+        crop(screen, x, y, layout.MARKER_SIZE, OUT / "markers" / f"{name}.png")
 
 
 if __name__ == "__main__":

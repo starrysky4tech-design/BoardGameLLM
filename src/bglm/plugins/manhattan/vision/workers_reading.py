@@ -34,19 +34,28 @@ def _colors(hsv: NDArray[np.uint8]) -> dict[Token, NDArray[np.bool_]]:
     return {token: vivid & (hue >= lo) & (hue <= hi) for token, (lo, hi) in HUES.items()}
 
 
+def read_token(image: NDArray[np.uint8], x: int, y: int) -> Token | None:
+    """(x, y) を中心とする労働者の札の色。札が無ければ None。"""
+    w, h = layout.SLOT_SIZE
+    left, top = x - w // 2, y - h // 2
+    patch = image[max(0, top) : top + h, max(0, left) : left + w]
+    if patch.shape[:2] != (h, w):
+        return None
+    hsv = np.asarray(cv2.cvtColor(patch, cv2.COLOR_BGR2HSV), dtype=np.uint8)
+    if np.mean(hsv[..., 2] < DARK_VALUE) < DARK_FRACTION:
+        return None
+    shares = {token: float(np.mean(mask)) for token, mask in _colors(hsv).items()}
+    best = max(shares, key=lambda t: shares[t])
+    return best if shares[best] >= COLOR_FRACTION else Token.UNKNOWN
+
+
 def read_slots(image: NDArray[np.uint8], shift: tuple[int, int]) -> dict[Space, Token]:
     """労働者のいるマスと、その色。空のマスは含めない。"""
-    hsv = np.asarray(cv2.cvtColor(image, cv2.COLOR_BGR2HSV), dtype=np.uint8)
-    w, h = layout.SLOT_SIZE
     found: dict[Space, Token] = {}
     for space, at in layout.SLOTS.items():
-        x, y = at.x + shift[0] - w // 2, at.y + shift[1] - h // 2
-        patch = hsv[max(0, y) : y + h, max(0, x) : x + w]
-        if patch.shape[:2] != (h, w) or np.mean(patch[..., 2] < DARK_VALUE) < DARK_FRACTION:
-            continue
-        shares = {token: float(np.mean(mask)) for token, mask in _colors(patch).items()}
-        best = max(shares, key=lambda t: shares[t])
-        found[space] = best if shares[best] >= COLOR_FRACTION else Token.UNKNOWN
+        token = read_token(image, at.x + shift[0], at.y + shift[1])
+        if token is not None:
+            found[space] = token
     return found
 
 
