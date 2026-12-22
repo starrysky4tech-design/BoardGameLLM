@@ -65,7 +65,8 @@ def _icon_kind(image: Image, cx: int, cy: int) -> BadgeKind | None:
         return None
     white = float(np.mean(patch.min(axis=2) >= _WHITE_MIN))
     colored = float(np.mean(cv2.cvtColor(patch, cv2.COLOR_BGR2HSV)[..., 1] >= _COLOR_MIN_SAT))
-    if white >= _WHITE_FRACTION and colored < _ICON_OTHER_MAX:
+    # 差し込みは白が多い。縁に鳥の絵の色が少し入る(実機 2026-12-22: 色 0.051、白 0.174)ので、色は蓄えた餌の下限未満まで許す
+    if white >= _WHITE_FRACTION and colored < _COLOR_FRACTION:
         return BadgeKind.TUCKED
     if colored >= _COLOR_FRACTION and white < _ICON_OTHER_MAX:
         return BadgeKind.CACHED

@@ -57,6 +57,13 @@ def test_cached_rodent_badge_is_a_dark_gray_icon() -> None:
 
 
 @needs_real
+def test_tucked_badge_with_a_little_bird_color_at_its_edge() -> None:
+    # 477: アメリカワシミミズクに差し込んだ札 1 枚。アイコンの縁に鳥の絵の色が入り(色 0.051)、停止した(実機 2026-12-22)
+    image = cv2.imread(str(DATA / "477_tucked_owl_forest.png"))
+    assert read_badge(image, Habitat.FOREST, 0) == Badge(BadgeKind.TUCKED, 1)
+
+
+@needs_real
 def test_cached_badge_count_is_read_from_a_second_shape_of_one() -> None:
     # 蓄えた餌のバッジの「1」は、差し込みのバッジの「1」と形が違い、類似度 0.52 で読めずに停止した(実機 2026-12-21)。
     # 画面(463): 森の 4 羽目(ドングリキツツキ)の右下に、種を蓄えた印「1」。3 羽目は差し込み 2
