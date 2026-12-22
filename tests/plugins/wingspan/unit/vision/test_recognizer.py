@@ -375,3 +375,14 @@ def test_feeder_cache_prompt_without_a_pending_decision_is_skipped() -> None:
     result = rec.recognize(image("500_feeder_cache_unavailable"), previous_state())
     assert result.ui.kind is UiKind.PLAYABLE and result.ui.screen == "prompt:power_feeder_cache"
     assert result.state is not None and result.state.ack == "skip" and result.state.queue == ()
+
+
+@needs_real
+def test_tuck_prompt_without_a_pending_decision_is_skipped() -> None:
+    # 478: 産卵できない産卵を飛ばした後、行の能力(コマツグミ)の「手札からカードを差し込む」が出た。追跡の決定は無い(実機 2026-12-22)
+    if not JAPANESE_REC_MODEL.exists():
+        pytest.skip("日本語の認識モデルが無い")
+    rec = recognizer(japanese_reader())
+    result = rec.recognize(image("478_tuck_prompt_after_skipped_lay"), previous_state())
+    assert result.ui.kind is UiKind.PLAYABLE and result.ui.screen == "prompt:tuck"
+    assert result.state is not None and result.state.ack == "skip" and result.state.queue == ()

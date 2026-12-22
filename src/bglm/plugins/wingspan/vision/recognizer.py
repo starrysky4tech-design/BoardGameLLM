@@ -147,11 +147,13 @@ _BOOTSTRAP_CONFIRM_SCREENS = frozenset(
 _CONFIRM_PROMPTS = frozenset({PromptKind.POWER_GAIN, PromptKind.POWER_GAIN_CACHE})
 # POWER_FEEDER_CACHE は「蓄えてもよい」(任意)。餌箱に対象の餌が無いと logic は決定を作らないが、アプリは案内を出す
 # (実機 2026-12-09: シマセゲラ、餌箱がネズミだけ)。追跡の決定が無ければ、スキップする
+# TUCK も任意(「差し込んでもよい」)。追跡の決定が無いのに出たら(産卵できない産卵の後に続く行の能力。実機 2026-12-22)、スキップする
 _SKIP_PROMPTS = frozenset(
     {
         PromptKind.POWER_FEEDER_CACHE,
         PromptKind.POWER_MOVE,
         PromptKind.NOTHING_TO_DO,
+        PromptKind.TUCK,
         PromptKind.UNKNOWN,
     }
 )
