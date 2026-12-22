@@ -32,3 +32,15 @@ SLOTS: dict[Space, Point] = {
 # 建設の範囲(x0, y0, x1, y1)
 CONSTRUCTION_AREA = (918, 490, 1082, 590)
 SLOT_SIZE = (36, 66)  # 労働者の札の内側(幅, 高さ)
+
+# 建物市場の 7 枚と、表向きの爆弾カードの中心(盤と一緒に動く)
+MARKET = tuple(Point(x, 297) for x in (935, 1035, 1136, 1236, 1336, 1436, 1537))
+OFFERED = tuple(Point(x, 79) for x in (935, 1035, 1136))
+CARD_SIZE = (80, 126)  # テンプレートにする内側(幅, 高さ)
+CARD_MARGIN = 6  # 探すときに外へ広げる量
+
+# 右下の得点札(P1, P2)。コインの絵を探す範囲
+PANEL_XS = (1900, 1993)
+COIN_SEARCH_WIDTH = 40
+COIN_Y_RANGE = (810, 880)
+COIN_REFERENCE = (1910, 819, 17, 16)  # テンプレートの切り出し(011_start)

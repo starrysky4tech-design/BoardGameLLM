@@ -1,0 +1,76 @@
+# 実画面で中身を確認できたカード。キーはテンプレートの名前(assets/manhattan/cards/<名前>.png)。
+# slots: "any" / "engineer" / "scientist"。outputs はどれか 1 つを選ぶ。
+# 見ていないカードは足さない(読めないカードは、手を作らない)。
+
+[buildings.university_engineer]
+kind = "university"
+slots = ["any"]
+outputs = [{ engineers = 1 }]
+
+[buildings.university_scientist]
+kind = "university"
+slots = ["any"]
+outputs = [{ scientists = 1 }]
+
+[buildings.mine_1]
+kind = "mine"
+slots = ["any"]
+outputs = [{ yellow = 1 }]
+
+[buildings.mine_2]
+kind = "mine"
+slots = ["any", "any"]
+outputs = [{ yellow = 2 }]
+
+[buildings.factory_fighter]
+kind = "factory"
+slots = ["any"]
+outputs = [{ fighters = 1 }, { money = 2 }]
+
+[buildings.factory_bomber]
+kind = "factory"
+slots = ["any"]
+outputs = [{ bombers = 1 }, { money = 2 }]
+
+[buildings.factory_aircraft_2]
+kind = "factory"
+slots = ["engineer"]
+outputs = [{ fighters = 2 }, { bombers = 2 }]
+
+[buildings.factory_bomber_3]
+kind = "factory"
+slots = ["engineer", "engineer"]
+outputs = [{ bombers = 3, money = 3 }]
+
+[buildings.enrichment_1]
+kind = "enrichment"
+slots = ["scientist"]
+costs = [{ money = 1, yellow = 3 }]
+outputs = [{ uranium = 1 }]
+
+[bombs.compensator]
+fuel = "plutonium"
+fuel_amount = 6
+scientists = 2
+engineers = 3
+load_cost = 5
+points = 13
+tested_points = 26
+
+[bombs.split_pea]
+fuel = "plutonium"
+fuel_amount = 7
+scientists = 2
+engineers = 3
+load_cost = 7
+points = 16
+tested_points = 30
+
+[bombs.dear_john]
+fuel = "uranium"
+fuel_amount = 4
+scientists = 1
+engineers = 2
+load_cost = 2
+points = 15
+tested_points = 15
