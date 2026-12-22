@@ -226,6 +226,11 @@ class AckLook:
 
 
 @dataclass(frozen=True)
+class AckCancelPlay:
+    """追跡していない鳥のプレイの途中(支払い・生息地・卵の選択)の画面を、取り消しの矢印で盤まで戻す(実機 2026-12-22: 手番開始の確認の後、アプリが手札の札のプレイを始めた)。"""
+
+
+@dataclass(frozen=True)
 class AckMatView:
     """生息地の表示(新しい対局の始まりの既定)を、全体ボードの表示に切り替える。実行する手は全体ボードの座標を前提にする。"""
 
@@ -258,6 +263,7 @@ Move = (
     | AckSkip
     | AckRoll
     | AckLook
+    | AckCancelPlay
     | AckRound
     | AckMatView
 )

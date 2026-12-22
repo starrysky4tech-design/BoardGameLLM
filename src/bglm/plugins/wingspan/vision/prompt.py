@@ -74,7 +74,10 @@ _RULES: tuple[tuple[PromptKind, tuple[str, ...]], ...] = (
     (PromptKind.TUCK, ("手札からカードを差し込む",)),
     (PromptKind.DISCARD_CARD, ("カードを捨てる",)),
     (PromptKind.PICK_CARD, ("1枚カードを選ぶ",)),
-    (PromptKind.PAY_FOOD, ("コスト", "払う")),
+    (
+        PromptKind.PAY_FOOD,
+        ("コスト",),
+    ),  # 支払いの要約(払う)も、変更の画面(餌の選択)も「コスト」を持つ
 )
 
 # 文言の判別にだけ使う、OCR の読み違い(餌 → 館・朗)。名前の照合(names.fold)とは別に持つ

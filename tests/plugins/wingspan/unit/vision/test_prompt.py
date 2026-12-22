@@ -102,6 +102,8 @@ REAL = [
     ("163a", P.POWER_FEEDER_CACHE),
     ("160_tuck_ok", P.POWER_GAIN),
     ("136_ok", P.POWER_MOVE),
+    ("493_pay_change_panel", P.PAY_FOOD),  # 変更を押した後の餌の選択(「払う」が無い)
+    ("494_pay_summary_panel", P.PAY_FOOD),  # 支払いの要約
     ("476_look_top_prompt", P.POWER_LOOK),  # クラークカイツブリ。山札の一番上を見る
     ("475_look_top_after_tap", P.POWER_LOOK),  # めくった後(案内は同じ)
     ("473_roll_power_prompt", P.POWER_ROLL),  # アカケアシノスリ。振る前

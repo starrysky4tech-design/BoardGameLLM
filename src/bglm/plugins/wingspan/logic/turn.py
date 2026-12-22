@@ -33,6 +33,7 @@ from bglm.plugins.wingspan.logic.models import (
 from bglm.plugins.wingspan.logic.payment import minimal_payments
 from bglm.plugins.wingspan.logic.rounds import end_turn
 from bglm.plugins.wingspan.logic.state import (
+    AckCancelPlay,
     AckConfirm,
     AckLook,
     AckMatView,
@@ -132,6 +133,7 @@ _ACK_MOVES: dict[str, Move] = {
     "skip": AckSkip(),
     "roll": AckRoll(),
     "look": AckLook(),
+    "cancel": AckCancelPlay(),
     "round": AckRound(),
     "mat_view": AckMatView(),
 }
@@ -273,7 +275,15 @@ def _keep_setup(state: WingspanState, move: KeepSetup) -> WingspanState:
 
 def apply_move(state: WingspanState, table: CardTable, move: Move) -> WingspanState:
     if isinstance(
-        move, AckTurnStart | AckConfirm | AckSkip | AckRoll | AckLook | AckRound | AckMatView
+        move,
+        AckTurnStart
+        | AckConfirm
+        | AckSkip
+        | AckRoll
+        | AckLook
+        | AckCancelPlay
+        | AckRound
+        | AckMatView,
     ):
         return replace(
             state, ack=""

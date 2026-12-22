@@ -142,28 +142,29 @@ def close_stray_zoom(
     io: GameIo,
     count: int,
     is_plain_board: Callable[[Image], bool],
+    image: Image,
     sleep: Callable[[float], None] = time.sleep,
-) -> bool:
-    """残っている拡大を、拡大の中心に近い札をタップして閉じる。閉じられた(または無かった)なら True。
+) -> Image:
+    """残っている拡大を、拡大の中心に近い札をタップして閉じる。最後に見た画面(拡大が無ければ渡した画面のまま)を返す。
 
     どの札の拡大かは画面から分からないので、近い順に押す。別の札を押すと、その札の拡大が開くので、
     次の観測で中心が変われば、またその札を押して閉じる。count は手札(ボーナスを含む)の枚数。
+    拡大が無いとき(ほとんどの観測)は、新しく撮らない(録画の再生で画面の順番がずれない)。
     """
     tried: set[int] = set()
     for _ in range(STRAY_TRIES):
-        image = io.capture().image
         if not is_plain_board(image):
-            return True  # 案内の盤などでは、拡大は正規に出る
+            return image  # 案内の盤などでは、拡大は正規に出る
         center = stray_zoom_x(image)
         if center is None:
-            return True
+            return image
         points = [card_point(count, i) for i in range(count)]
         order = sorted(range(count), key=lambda i: abs(points[i][0] - center))
         index = next((i for i in order if i not in tried), None)
         if index is None:
-            return False
+            return image
         tried.add(index)
         io.perform(Tap(Point(*points[index])))
         sleep(CLOSE_WAIT_SEC)
-    image = io.capture().image
-    return not is_plain_board(image) or stray_zoom_x(image) is None
+        image = io.capture().image
+    return image

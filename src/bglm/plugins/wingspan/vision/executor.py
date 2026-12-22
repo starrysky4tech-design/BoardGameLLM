@@ -33,6 +33,7 @@ from bglm.plugins.wingspan.logic.models import (
 from bglm.plugins.wingspan.logic.powers import pending_power
 from bglm.plugins.wingspan.logic.rules import WingspanRules
 from bglm.plugins.wingspan.logic.state import (
+    AckCancelPlay,
     AckConfirm,
     AckLook,
     AckMatView,
@@ -418,6 +419,19 @@ class WingspanExecutor:
                 ]
             case AckSkip():
                 return self._plan(io, state, SkipPower())
+            case AckCancelPlay():
+                # 取り消しの矢印は 1 回で 1 段戻る(支払いの要約 → 餌の選択 → 盤)。盤に戻るまで、案内の間だけ押す
+                inside = frozenset(
+                    f"prompt:{kind.value}"
+                    for kind in (
+                        PromptKind.PAY_FOOD,
+                        PromptKind.PAY_EGGS,
+                        PromptKind.CHOOSE_HABITAT,
+                    )
+                )
+                return [
+                    Step(self._hud_press(*layout.UNDO), pause=2.5, only_on=inside) for _ in range(4)
+                ]
             case AckLook():
                 # 山札を押すと一番上の札がめくれて、確定の ▶ が押せるようになる。確定で、差し込むか捨てるかが決まる
                 return [
@@ -688,6 +702,7 @@ class WingspanExecutor:
                 | AckSkip()
                 | AckRoll()
                 | AckLook()
+                | AckCancelPlay()
                 | AckRound()
                 | AckMatView()
                 | KeepSetup()

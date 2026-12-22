@@ -183,8 +183,9 @@ def test_closing_a_stray_zoom_taps_the_card_nearest_to_its_center() -> None:
         pytest.skip("実画面が無い")
     near = card_point(8, 3)  # 中心 636 に最も近い札(666)
     io = StrayZoomIo(zoom, closed, closes_at=near[0])
-    assert close_stray_zoom(io, 8, lambda _image: True, sleep=lambda _s: None)
+    image = close_stray_zoom(io, 8, lambda _image: True, zoom, sleep=lambda _s: None)
     assert io.taps == [Point(*near)]
+    assert stray_zoom_x(image) is None  # 返した画面は、閉じた後のもの
 
 
 def test_a_zoom_on_a_prompt_board_is_left_alone() -> None:
@@ -192,5 +193,5 @@ def test_a_zoom_on_a_prompt_board_is_left_alone() -> None:
     if zoom is None or closed is None:
         pytest.skip("実画面が無い")
     io = StrayZoomIo(zoom, closed, closes_at=-1)
-    assert close_stray_zoom(io, 8, lambda _image: False, sleep=lambda _s: None)
+    close_stray_zoom(io, 8, lambda _image: False, zoom, sleep=lambda _s: None)
     assert io.taps == []  # 案内の盤では、拡大は正規に出る。押さない

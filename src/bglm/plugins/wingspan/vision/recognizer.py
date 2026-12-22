@@ -145,6 +145,9 @@ _BOOTSTRAP_CONFIRM_SCREENS = frozenset(
     {f"prompt:{PromptKind.POWER_GAIN.value}", f"prompt:{PromptKind.POWER_GAIN_CACHE.value}"}
 )
 _CONFIRM_PROMPTS = frozenset({PromptKind.POWER_GAIN, PromptKind.POWER_GAIN_CACHE})
+_PLAY_FLOW_PROMPTS = frozenset(
+    {PromptKind.PAY_FOOD, PromptKind.PAY_EGGS, PromptKind.CHOOSE_HABITAT}
+)  # 鳥のプレイの途中の案内(手の途中は executor が操作する。観測の入口に出ていたら、追跡の外で始まったプレイ)
 # POWER_FEEDER_CACHE は「蓄えてもよい」(任意)。餌箱に対象の餌が無いと logic は決定を作らないが、アプリは案内を出す
 # (実機 2026-12-09: シマセゲラ、餌箱がネズミだけ)。追跡の決定が無ければ、スキップする
 # TUCK も任意(「差し込んでもよい」)。追跡の決定が無いのに出たら(産卵できない産卵の後に続く行の能力。実機 2026-12-22)、スキップする
@@ -315,10 +318,14 @@ class WingspanRecognizer:
         else:
             board = tracked.players[self._me]
             # 札を押していないのに手札の拡大が残っていると、盤の鳥が隠れて読み違え、盤の押下もふさがれる。先に閉じる
-            close_stray_zoom(
-                io, len(board.bonus) + len(board.hand), _is_plain_board, sleep=self._sleep
+            image = close_stray_zoom(
+                io,
+                len(board.bonus) + len(board.hand),
+                _is_plain_board,
+                io.capture().image,
+                sleep=self._sleep,
             )
-            result = self.recognize(io.capture().image, tracked)
+            result = self.recognize(image, tracked)
             for _ in range(UNKNOWN_RETRIES):
                 if result.ui.kind is not UiKind.UNKNOWN:
                     break
@@ -539,6 +546,8 @@ class WingspanRecognizer:
             ack = "roll"
         elif read.kind is PromptKind.POWER_LOOK:
             ack = "look"
+        elif read.kind in _PLAY_FLOW_PROMPTS:
+            ack = "cancel"  # 追跡していない鳥のプレイの途中。手の途中の操作は executor が行うので、ここに来たら取り消す
         elif read.kind in _SKIP_PROMPTS:
             ack = "skip"
         else:

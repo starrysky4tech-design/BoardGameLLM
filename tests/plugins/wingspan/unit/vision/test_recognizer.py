@@ -196,6 +196,11 @@ def test_confirm_style_prompts_become_ack_states() -> None:
     roll = recognizer(japanese_reader()).recognize(image("473_roll_power_prompt"), previous_state())
     assert roll.ui.screen == "prompt:power_roll"
     assert roll.state is not None and roll.state.ack == "roll"
+    # 追跡していない鳥のプレイの途中(手番開始の後にアプリが始めた)は、取り消す
+    for name in ("493_pay_change_panel", "494_pay_summary_panel"):
+        pay = recognizer(japanese_reader()).recognize(image(name), previous_state())
+        assert pay.ui.screen == "prompt:pay_food"
+        assert pay.state is not None and pay.state.ack == "cancel"
     # 山札の一番上の札を見る能力(クラークカイツブリ)は、山札を押して確定する手
     look = recognizer(japanese_reader()).recognize(image("476_look_top_prompt"), previous_state())
     assert look.ui.screen == "prompt:power_look"

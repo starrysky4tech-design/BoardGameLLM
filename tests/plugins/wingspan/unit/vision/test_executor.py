@@ -17,6 +17,7 @@ from bglm.plugins.wingspan.logic.cards import default_table
 from bglm.plugins.wingspan.logic.goals import all_goal_tiles
 from bglm.plugins.wingspan.logic.models import Food, Habitat, PlacedBird, Placement, PlayerBoard
 from bglm.plugins.wingspan.logic.state import (
+    AckCancelPlay,
     AckConfirm,
     AckLook,
     AckRoll,
@@ -556,6 +557,16 @@ def test_look_power_taps_the_deck_then_confirms() -> None:
     assert executor(["prompt:power_look"]).execute(io, state_of(ack="look"), AckLook()).success
     assert is_press(io.actions[0], *layout.LOOK_DECK)
     assert is_press(io.actions[1], *layout.CONFIRM)
+
+
+def test_cancel_play_presses_undo_only_while_inside_the_play_flow() -> None:
+    io = FakeIo()
+    result = executor(["prompt:pay_food", "prompt:pay_food", "mat", "mat"]).execute(
+        io, state_of(ack="cancel"), AckCancelPlay()
+    )
+    assert result.success
+    undo = [a for a in io.actions if is_press(a, *layout.UNDO)]
+    assert len(undo) == 2  # 盤に戻ったら、それ以上は押さない
 
 
 def test_unimplemented_moves_are_unsupported() -> None:
