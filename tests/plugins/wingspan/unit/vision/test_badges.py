@@ -49,6 +49,14 @@ def test_real_screens_badges(
 
 
 @needs_real
+def test_cached_rodent_badge_is_a_dark_gray_icon() -> None:
+    # 474: アカケアシノスリの右下に、ネズミを 1 個蓄えた印(ネズミの絵は色の無い暗い灰色)。色の絵と取り違えて停止した(実機 2026-12-22)
+    image = cv2.imread(str(DATA / "474_cached_mouse_grassland.png"))
+    assert read_badge(image, G, 0) == Badge(BadgeKind.CACHED, 1)
+    assert read_badge(image, G, 1) is None  # 隣の札にバッジは無い
+
+
+@needs_real
 def test_cached_badge_count_is_read_from_a_second_shape_of_one() -> None:
     # 蓄えた餌のバッジの「1」は、差し込みのバッジの「1」と形が違い、類似度 0.52 で読めずに停止した(実機 2026-12-21)。
     # 画面(463): 森の 4 羽目(ドングリキツツキ)の右下に、種を蓄えた印「1」。3 羽目は差し込み 2

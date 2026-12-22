@@ -3,7 +3,7 @@
 どちらも札の右端から −40 px、下端から −50 px に出る(実画面 164a で測った)。1 枚の札にはどちらか一方。
 - バッジの有無: バッジの中は白い。中心 20×20 の画素のうち、明るい(R、G、B が 215 以上)画素の割合で決める
   (実測: あり 0.68〜0.79、なし 0.07〜0.14。鳥の絵の暗い画素を桁と取り違えない)
-- 種類: バッジの上のアイコン。差し込みは白い四角(白 0.17、色 0.00)、蓄えた餌は色のついた絵(色 0.18〜0.23、白 0.00)
+- 種類: バッジの上のアイコン。差し込みは白い四角(白 0.17、色 0.00)、蓄えた餌は色のついた絵(色 0.18〜0.23、白 0.00。ネズミだけは色の無い暗い灰色で、暗い画素 0.155)
 - 数: 桁のテンプレート(digits)。バッジの数字は側面の数より小さい(高さ約 22 px)
 種類か数が決められなければ None を入れて返す(推測しない)。バッジが無い札は None。
 """
@@ -28,6 +28,9 @@ _WHITE_FRACTION = 0.10
 _COLOR_MIN_SAT = 100
 _COLOR_FRACTION = 0.10
 _ICON_OTHER_MAX = 0.05  # もう一方の特徴は、これ未満
+# ネズミは色の無い暗い灰色の絵(彩度が低い)。暗い画素が一定以上あり、白も色も無ければ蓄えた餌(実機 2026-12-22: 0.155)
+_DARK_MAX = 120
+_DARK_FRACTION = 0.08
 
 
 class BadgeKind(StrEnum):
@@ -65,6 +68,9 @@ def _icon_kind(image: Image, cx: int, cy: int) -> BadgeKind | None:
     if white >= _WHITE_FRACTION and colored < _ICON_OTHER_MAX:
         return BadgeKind.TUCKED
     if colored >= _COLOR_FRACTION and white < _ICON_OTHER_MAX:
+        return BadgeKind.CACHED
+    dark = float(np.mean(patch.max(axis=2) < _DARK_MAX))
+    if dark >= _DARK_FRACTION and white < _ICON_OTHER_MAX and colored < _ICON_OTHER_MAX:
         return BadgeKind.CACHED
     return None
 
