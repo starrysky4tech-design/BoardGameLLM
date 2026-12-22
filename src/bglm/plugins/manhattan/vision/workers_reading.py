@@ -1,0 +1,62 @@
+"""メインボードの労働者を読む。色で持ち主を分ける。
+
+契約(灰色)の労働者と、技師・科学者の見分けは、まだ観測が足りないので読まない。
+札(黒地)があるのに色が分からないマスは `UNKNOWN` にする(空とは扱わない)。
+"""
+
+from enum import Enum
+
+import cv2
+import numpy as np
+from numpy.typing import NDArray
+
+from bglm.plugins.manhattan.logic.models import Space
+from bglm.plugins.manhattan.vision import layout
+
+DARK_VALUE = 45  # 札の地の明るさの上限
+DARK_FRACTION = 0.2  # 札があるとみなす、暗い画素の割合(実画面で、空は 0.01 以下、札は 0.34〜0.4)
+COLOR_FRACTION = 0.08  # 人の色とみなす割合
+SATURATION = 110
+
+
+class Token(Enum):
+    BLUE = "blue"
+    GREEN = "green"
+    UNKNOWN = "unknown"
+
+
+HUES = {Token.GREEN: (40, 90), Token.BLUE: (95, 130)}
+
+
+def _colors(hsv: NDArray[np.uint8]) -> dict[Token, NDArray[np.bool_]]:
+    hue, sat, value = hsv[..., 0], hsv[..., 1], hsv[..., 2]
+    vivid = (sat > SATURATION) & (value > DARK_VALUE)
+    return {token: vivid & (hue >= lo) & (hue <= hi) for token, (lo, hi) in HUES.items()}
+
+
+def read_slots(image: NDArray[np.uint8], shift: tuple[int, int]) -> dict[Space, Token]:
+    """労働者のいるマスと、その色。空のマスは含めない。"""
+    hsv = np.asarray(cv2.cvtColor(image, cv2.COLOR_BGR2HSV), dtype=np.uint8)
+    w, h = layout.SLOT_SIZE
+    found: dict[Space, Token] = {}
+    for space, at in layout.SLOTS.items():
+        x, y = at.x + shift[0] - w // 2, at.y + shift[1] - h // 2
+        patch = hsv[max(0, y) : y + h, max(0, x) : x + w]
+        if patch.shape[:2] != (h, w) or np.mean(patch[..., 2] < DARK_VALUE) < DARK_FRACTION:
+            continue
+        shares = {token: float(np.mean(mask)) for token, mask in _colors(patch).items()}
+        best = max(shares, key=lambda t: shares[t])
+        found[space] = best if shares[best] >= COLOR_FRACTION else Token.UNKNOWN
+    return found
+
+
+def read_construction(image: NDArray[np.uint8], shift: tuple[int, int]) -> set[Token]:
+    """建設のマスにいる色。札が重なるので、人数は数えない。"""
+    x0, y0, x1, y1 = layout.CONSTRUCTION_AREA
+    dx, dy = shift
+    patch = image[max(0, y0 + dy) : y1 + dy, max(0, x0 + dx) : x1 + dx]
+    if patch.size == 0:
+        return set()
+    hsv = np.asarray(cv2.cvtColor(patch, cv2.COLOR_BGR2HSV), dtype=np.uint8)
+    # 人の胴は 200 画素以上ある。盤の絵の小さな色は数えない
+    return {token for token, mask in _colors(hsv).items() if int(mask.sum()) > 200}
