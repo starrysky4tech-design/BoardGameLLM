@@ -33,7 +33,7 @@ def load(name: str) -> NDArray[np.uint8]:
 
 
 def anchor() -> NDArray[np.uint8]:
-    return np.asarray(cv2.imread(str(ASSETS / "anchor_factories.png")), dtype=np.uint8)
+    return np.asarray(cv2.imread(str(ASSETS / "anchor.png")), dtype=np.uint8)
 
 
 def shift_of(image: NDArray[np.uint8]) -> tuple[int, int]:

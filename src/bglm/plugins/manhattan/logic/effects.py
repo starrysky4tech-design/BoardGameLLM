@@ -30,6 +30,7 @@ from bglm.plugins.manhattan.logic.models import (
     Player,
     Retrieve,
     Role,
+    SkipRepair,
     Space,
     State,
     TestBomb,
@@ -264,6 +265,8 @@ def apply_move(state: State, move: Move) -> State:
             return _test_bomb(state, move)
         case EndTurn():
             return _end_turn(state)
+        case SkipRepair():
+            return replace(state, repairing=False)
         case PickBomb(index=i):
             player = state.players[state.me]
             player = replace(player, hand=(*player.hand, state.picking[i]))

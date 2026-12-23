@@ -8,6 +8,7 @@
 - 契約労働者の束は未観測。自分は常用を選ぶので持たない。相手の分は読まない
 - 賄賂の山は読まず 0 とする(自分の所持金を少なく見積もる側)
 - 建造した爆弾の画面は未観測。自分の得点が 0 でなければ止める。相手は得点だけを読む
+- 建設のマスの相手の労働者は読まない。何人も重なって役割を読めず、自分の手の判断にも使わない
 """
 
 import time
@@ -19,7 +20,7 @@ import cv2
 import numpy as np
 from numpy.typing import NDArray
 
-from bglm.core.models import Drag, Frame, Point, Recognition, UiKind, UiState
+from bglm.core.models import Frame, Point, Recognition, UiKind, UiState
 from bglm.core.protocols import GameIo
 from bglm.plugins.manhattan.logic.cards import bomb_cards, building_cards
 from bglm.plugins.manhattan.logic.models import (
@@ -35,6 +36,7 @@ from bglm.plugins.manhattan.logic.models import (
     Workers,
 )
 from bglm.plugins.manhattan.vision import layout
+from bglm.plugins.manhattan.vision.camera import Camera
 from bglm.plugins.manhattan.vision.card_reading import (
     Templates,
     card_present,
@@ -44,18 +46,16 @@ from bglm.plugins.manhattan.vision.card_reading import (
 from bglm.plugins.manhattan.vision.design import read_choices
 from bglm.plugins.manhattan.vision.hud import Hud, read_hud
 from bglm.plugins.manhattan.vision.player_board import read_buildings
+from bglm.plugins.manhattan.vision.result import read_winner
 from bglm.plugins.manhattan.vision.roles import read_construction_role, read_role
-from bglm.plugins.manhattan.vision.screens import Screen, classify
+from bglm.plugins.manhattan.vision.screens import Screen
 from bglm.plugins.manhattan.vision.supply import read_supply
 from bglm.plugins.manhattan.vision.tracks import read_aircraft, read_disc_track
-from bglm.plugins.manhattan.vision.view import locate_board
 from bglm.plugins.manhattan.vision.workers_reading import Token, read_construction, read_token
 
 ASSETS = Path("assets/manhattan")
 ME, RIVAL = 0, 1
 COLORS = {Token.BLUE: ME, Token.GREEN: RIVAL}
-VIEW_RETRIES = 2
-SETTLE_SEC = 1.5
 
 
 @dataclass
@@ -67,6 +67,7 @@ class Assets:
     screens: Templates
     markers: Templates
     tokens: Templates
+    buttons: Templates
 
     @classmethod
     def load(cls, root: Path = ASSETS) -> "Assets":
@@ -79,13 +80,14 @@ class Assets:
             return np.asarray(loaded, dtype=np.uint8)
 
         return cls(
-            anchor=image("anchor_factories.png"),
+            anchor=image("anchor.png"),
             coin=image("coin.png"),
             cards=load_templates(root / "cards"),
             bombs=load_templates(root / "bombs"),
             screens=load_templates(root / "screens"),
             markers=load_templates(root / "markers"),
             tokens=load_templates(root / "tokens"),
+            buttons=load_templates(root / "buttons"),
         )
 
 
@@ -99,16 +101,26 @@ class Memory:
     choices: tuple[Point, ...] = ()  # State.picking の番号 → 画面の位置
 
 
-def tap_view(io: GameIo, at: Point) -> None:
-    io.perform(Drag(at, at, layout.TAP_MS))
-
-
-def button_lit(image: NDArray[np.uint8], box: tuple[int, int, int, int]) -> bool | None:
+def button_lit(
+    image: NDArray[np.uint8], box: tuple[int, int, int, int], lit: NDArray[np.uint8]
+) -> bool | None:
+    """box のボタンが押せるか。lit は押せるときの絵。どちらとも言えなければ None。"""
     x0, y0, x1, y1 = box
-    brightness = float(image[y0:y1, x0:x1].mean())
-    if brightness >= layout.BUTTON_LIT:
+    difference = float(np.mean(np.abs(image[y0:y1, x0:x1].astype(np.int16) - lit.astype(np.int16))))
+    if difference <= layout.BUTTON_SAME:
         return True
-    return False if brightness <= layout.BUTTON_DIM else None
+    return False if difference >= layout.BUTTON_OTHER else None
+
+
+def _game_over(winner: int, hud: Hud | None, previous: State | None) -> Recognition[State]:
+    """勝敗は得点から決める。得点が読めないか記録の勝者と合わなければ、局面を返さない。"""
+    ui = UiState(UiKind.GAME_OVER, "game_over")
+    scores = [] if hud is None else [p.score for p in hud.players]
+    known = [s for s in scores if s is not None]
+    if previous is None or len(known) != len(previous.players) or known[winner] != max(known):
+        return Recognition(ui, None, 1.0)
+    players = tuple(replace(p, score=s) for p, s in zip(previous.players, known, strict=True))
+    return Recognition(ui, replace(previous, players=players), 1.0)
 
 
 @dataclass
@@ -134,55 +146,40 @@ class ManhattanRecognizer:
     ) -> None:
         self._assets = assets
         self._memory = memory
-        self._sleep = sleep
-
-    # --- 視点 ---
-
-    def _capture(self, io: GameIo) -> tuple[Frame, Screen, tuple[int, int] | None]:
-        frame = io.capture()
-        screen = classify(frame.image, self._assets.screens, self._assets.anchor)
-        return frame, screen, locate_board(frame.image, self._assets.anchor)
-
-    def _base_view(self, io: GameIo) -> tuple[Frame, Screen, tuple[int, int] | None]:
-        frame, screen, shift = self._capture(io)
-        for _ in range(VIEW_RETRIES):
-            away = screen is Screen.BOARD_AWAY or (screen is Screen.BOARD and shift != (0, 0))
-            if not away:
-                break
-            tap_view(io, layout.VIEW_BUTTON)
-            self._sleep(SETTLE_SEC)
-            frame, screen, shift = self._capture(io)
-        return frame, screen, shift
-
-    def _own_view(self, io: GameIo) -> tuple[Frame, tuple[int, int] | None]:
-        for _ in range(layout.OWN_VIEW_STEPS):
-            io.perform(Drag(layout.PAN_FROM, layout.PAN_TO, layout.PAN_MS))
-            self._sleep(SETTLE_SEC)
-        frame, screen, shift = self._capture(io)
-        if screen is not Screen.BOARD or shift is None:
-            return frame, None
-        if abs(shift[1] - layout.OWN_VIEW_SHIFT) > layout.VIEW_TOLERANCE:
-            return frame, None
-        return frame, shift
+        self._camera = Camera(assets.screens, assets.anchor, sleep)
 
     # --- 観測 ---
 
     def observe(self, io: GameIo, previous: State | None) -> Recognition[State]:
-        frame, screen, shift = self._base_view(io)
+        base = self._camera.base(io)
+        screen, shift = base.screen, base.shift
+        if screen is Screen.TURN_BANNER:
+            return Recognition(UiState(UiKind.WAITING, screen.value), None, 1.0)
+        if screen is Screen.REPAIR:
+            ui = UiState(UiKind.PLAYABLE, screen.value)
+            if previous is None:
+                return Recognition(
+                    UiState(UiKind.UNKNOWN, ui.screen), None, 0.0, ("previous_state",)
+                )
+            return Recognition(ui, replace(previous, picking=(), repairing=True), 1.0)
         if screen is Screen.BOMB_DESIGN:
-            return self._observe_design(frame.image, previous)
+            return self._observe_design(base.image, previous)
         if screen is not Screen.BOARD or shift != (0, 0):
             return Recognition(UiState(UiKind.UNKNOWN, screen.value), None, 0.0, (screen.value,))
-        hud = read_hud(frame.image, self._assets.coin)
+        hud = read_hud(base.image, self._assets.coin)
+        if hud is None or hud.current != ME:  # 終局は相手の番の表示のまま止まる
+            winner = read_winner(base.image)
+            if winner is not None:
+                return _game_over(winner, hud, previous)
         if hud is None or hud.current is None:
             return Recognition(UiState(UiKind.UNKNOWN, "board"), None, 0.0, ("hud",))
         if hud.current != ME:
             return Recognition(UiState(UiKind.WAITING, "board"), None, 1.0)
-        own, own_shift = self._own_view(io)
-        self._base_view(io)  # 画面の変化の確認と実行器のために、基準の視点に戻す
-        if own_shift is None:
+        own = self._camera.up(io, layout.OWN_VIEW_STEPS)
+        self._camera.base(io)  # 画面の変化の確認と実行器のために、基準の視点に戻す
+        if own is None or own.shift is None:
             return Recognition(UiState(UiKind.UNKNOWN, "board"), None, 0.0, ("own_view",))
-        return self.compose(frame.image, own.image, own_shift, hud)
+        return self.compose(base.image, own.image, own.shift, hud)
 
     def _observe_design(
         self, image: NDArray[np.uint8], previous: State | None
@@ -194,7 +191,7 @@ class ManhattanRecognizer:
             return Recognition(UiState(UiKind.UNKNOWN, ui.screen), None, 0.0, (missing,))
         self._memory.choices = tuple(c.at for c in choices)
         picking = tuple(bomb_cards()[c.name] for c in choices)
-        return Recognition(ui, replace(previous, picking=picking), 1.0)
+        return Recognition(ui, replace(previous, picking=picking, repairing=False), 1.0)
 
     def compose(
         self,
@@ -246,9 +243,9 @@ class ManhattanRecognizer:
     def _placed(
         self, image: NDArray[np.uint8], at: Point, token: Token, name: str, found: _Read
     ) -> Placed:
-        if token not in COLORS:  # 灰色の契約労働者など
-            found.problems.append(name)
-            return Placed(RIVAL, Worker(Role.LABORER))
+        if token not in COLORS:
+            # 灰色の札は相手の契約労働者(自分は常用を選ぶので持たない)。役割は読まず、枠が埋まることだけを使う
+            return Placed(RIVAL, Worker(Role.LABORER, contractor=True))
         role = read_role(image, at.x, at.y, token, self._assets.tokens)
         return Placed(COLORS[token], Worker(found.need(role, name, Role.LABORER)))
 
@@ -258,10 +255,11 @@ class ManhattanRecognizer:
             token = read_token(image, at.x, at.y)
             if token is not None:
                 main.append((space, self._placed(image, at, token, space.value, found)))
-        for token in sorted(read_construction(image, (0, 0)), key=lambda t: t.value):
-            role = read_construction_role(image, (0, 0), token, self._assets.tokens)
+        # 建設は何人も重なる。自分の労働者(1 人まで)だけを読む
+        if Token.BLUE in read_construction(image, (0, 0)):
+            role = read_construction_role(image, (0, 0), Token.BLUE, self._assets.tokens)
             worker = Worker(found.need(role, "construction", Role.LABORER))
-            main.append((Space.CONSTRUCTION, Placed(COLORS[token], worker)))
+            main.append((Space.CONSTRUCTION, Placed(ME, worker)))
         return tuple(main)
 
     def _player(
@@ -336,7 +334,7 @@ class ManhattanRecognizer:
         """(メインボードに置いた, 建物に置いた, 回収した)。手番終了のボタンと、手番の前との差で決める。"""
         spaces = frozenset(s for s, p in main if p.owner == ME)
         used = frozenset(i for i, b in enumerate(me.buildings) if b.workers)
-        acted = button_lit(image, layout.END_TURN_BUTTON)
+        acted = button_lit(image, layout.END_TURN_BUTTON, self._assets.buttons["end_turn"])
         if acted is None:
             found.problems.append("end_turn_button")
             return False, False, False

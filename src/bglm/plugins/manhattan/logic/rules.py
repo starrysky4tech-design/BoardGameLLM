@@ -24,6 +24,7 @@ from bglm.plugins.manhattan.logic.models import (
     Player,
     Retrieve,
     Role,
+    SkipRepair,
     Space,
     State,
     TestBomb,
@@ -114,6 +115,8 @@ def _bomb_moves(state: State) -> list[Move]:
 
 class ManhattanRules:
     def legal_moves(self, state: State) -> list[Move]:
+        if state.repairing:  # 建物の損傷は読まないので、修理しない
+            return [SkipRepair()]
         if state.picking:
             return [PickBomb(i) for i in range(len(state.picking))]
         if state.current != state.me or self.is_terminal(state):
@@ -150,6 +153,8 @@ class ManhattanRules:
         found: dict[str, Any] = {}
         for f in fields(State):
             before, after = getattr(predicted, f.name), getattr(actual, f.name)
+            if f.name == "main":  # 置いた順は画面から読めないので、並びは比べない
+                before, after = sorted(before, key=repr), sorted(after, key=repr)
             if f.name == "market":
                 after = tuple(None if b is None else a for b, a in zip(before, after, strict=True))
             if before != after:

@@ -133,3 +133,30 @@ engineers = 2
 load_cost = 2
 points = 16
 tested_points = 16
+
+[bombs.big_bertha]
+fuel = "plutonium"
+fuel_amount = 6
+scientists = 2
+engineers = 2
+load_cost = 4
+points = 12
+tested_points = 22
+
+[bombs.nutcracker]
+fuel = "plutonium"
+fuel_amount = 4
+scientists = 1
+engineers = 2
+load_cost = 2
+points = 9
+tested_points = 15
+
+[bombs.large_marge]
+fuel = "plutonium"
+fuel_amount = 5
+scientists = 1
+engineers = 2
+load_cost = 3
+points = 10
+tested_points = 18

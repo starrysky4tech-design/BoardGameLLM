@@ -175,6 +175,7 @@ class State:
     retrieved: bool = False  # この手番は回収した
     used_bomb: bool = False  # この手番に爆弾の操作をした(置く手番。p.14)
     picking: tuple[BombCard, ...] = ()  # 爆弾の設計で、今選ぶ候補(p.11)
+    repairing: bool = False  # 建物の修理を選ぶ場面(p.11)
 
 
 @dataclass(frozen=True)
@@ -226,4 +227,19 @@ class PickBomb:
     index: int  # State.picking の番号
 
 
-Move = PlaceMain | PlaceBuilding | Retrieve | EndTurn | BuildBomb | LoadBomb | TestBomb | PickBomb
+@dataclass(frozen=True)
+class SkipRepair:
+    """修理せずに閉じる。修理は任意(p.11)。"""
+
+
+Move = (
+    PlaceMain
+    | PlaceBuilding
+    | Retrieve
+    | EndTurn
+    | BuildBomb
+    | LoadBomb
+    | TestBomb
+    | PickBomb
+    | SkipRepair
+)

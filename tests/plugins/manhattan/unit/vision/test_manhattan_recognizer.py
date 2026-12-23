@@ -3,44 +3,24 @@
 画面とテンプレートは Git 管理外なので、無ければ飛ばす。
 """
 
-from datetime import datetime
-from pathlib import Path
-
-import cv2
-import numpy as np
 import pytest
+from tests.plugins.manhattan.support.saved_screens import ASSETS, FakeIo
 
-from bglm.core.models import Drag, Frame, InputAction, UiKind
+from bglm.core.models import Drag, UiKind
 from bglm.plugins.manhattan.logic.cards import bomb_cards, building_cards
 from bglm.plugins.manhattan.logic.models import Role, Space, Workers
 from bglm.plugins.manhattan.logic.rules import ManhattanRules
 from bglm.plugins.manhattan.vision import layout
 from bglm.plugins.manhattan.vision.design import match_name, read_choices
 from bglm.plugins.manhattan.vision.hud import read_hud
-from bglm.plugins.manhattan.vision.recognizer import Assets, ManhattanRecognizer, Memory
+from bglm.plugins.manhattan.vision.recognizer import (
+    Assets,
+    ManhattanRecognizer,
+    Memory,
+    button_lit,
+)
+from bglm.plugins.manhattan.vision.view import locate_board
 from bglm.plugins.manhattan.vision.workers_reading import Token, read_slots
-
-ROOT = Path(__file__).resolve().parents[5]
-SCREENS = ROOT / "datasets" / "raw" / "manhattan"
-ASSETS = ROOT / "assets" / "manhattan"
-
-
-class FakeIo:
-    def __init__(self, *names: str) -> None:
-        self.frames = []
-        for name in names:
-            path = SCREENS / f"{name}.png"
-            if not path.exists() or not (ASSETS / "tokens").exists():
-                pytest.skip(f"素材が無い(Git管理外): {name}")
-            image = np.asarray(cv2.imread(str(path)), dtype=np.uint8)
-            self.frames.append(Frame.from_image(image, datetime(2026, 12, 23)))
-        self.sent: list[InputAction] = []
-
-    def capture(self) -> Frame:
-        return self.frames.pop(0) if len(self.frames) > 1 else self.frames[0]
-
-    def perform(self, action: InputAction) -> None:
-        self.sent.append(action)
 
 
 def recognizer(memory: Memory) -> ManhattanRecognizer:
@@ -103,6 +83,22 @@ def test_hand_in_a_subpixel_offset_capture() -> None:
     assert [c.name for c in result.state.players[0].hand] == ["compensator", "tomboy"]
 
 
+def test_similar_bombs_on_the_market() -> None:
+    # 絵がほとんど同じプルトニウム爆弾 3 種
+    io = FakeIo("phase3/052_after_end", "phase3/031_turn_own", "phase3/052_after_end")
+    state = recognizer(Memory()).observe(io, None).state
+    assert state is not None
+    assert [c.name for c in state.offered] == ["big_bertha", "nutcracker", "large_marge"]
+
+
+def test_hand_in_two_columns() -> None:
+    io = FakeIo("phase3/059_cancel", "phase3/060_own_view", "phase3/059_cancel")
+    state = recognizer(Memory()).observe(io, None).state
+    assert state is not None
+    names = [c.name for c in state.players[0].hand]
+    assert names == ["compensator", "tomboy", "oopsie_daisy"]
+
+
 def test_unreadable_hand_card_stops() -> None:
     io = FakeIo("phase3/030_turn_base", "phase3/031_turn_own", "phase3/030_turn_base")
     assets = Assets.load(ASSETS)
@@ -118,6 +114,51 @@ def test_token_in_a_dim_capture() -> None:
     assert found == {Space.UNIVERSITY_SCIENTIST: Token.BLUE, Space.DESIGN_BOMB: Token.GREEN}
 
 
+def test_board_is_found_under_the_log_text() -> None:
+    image = FakeIo("phase3/050_log_over_board").capture().image
+    shift = locate_board(image, Assets.load(ASSETS).anchor)
+    assert shift is not None
+    assert abs(shift[1] - 2 * layout.PAN_STEP_SHIFT) <= layout.VIEW_TOLERANCE
+
+
+def test_card_under_a_dim_button_is_not_lit() -> None:
+    # 相手の 6 枚目の手札が、押せない「手番終了」の後ろに透けて明るくなる
+    image = FakeIo("phase3/052_card_under_button").capture().image
+    lit = Assets.load(ASSETS).buttons["end_turn"]
+    assert button_lit(image, layout.END_TURN_BUTTON, lit) is False
+
+
+def test_rival_with_only_a_contractor() -> None:
+    # 常用がいない束の位置に、灰色の技師の札がある
+    io = FakeIo("phase3/056_rival_supply", "phase3/031_turn_own", "phase3/056_rival_supply")
+    state = recognizer(Memory()).observe(io, None).state
+    assert state is not None
+    assert state.players[1].supply.engineers == 0
+
+
+def test_turn_banner_is_waited_out() -> None:
+    io = FakeIo("phase3/053_construction_role")
+    result = recognizer(Memory()).observe(io, None)
+    assert result.ui.kind is UiKind.WAITING
+    assert io.sent == []
+
+
+def test_board_is_found_beside_a_worker_on_the_universities() -> None:
+    image = FakeIo("phase3/057_away").capture().image
+    assert locate_board(image, Assets.load(ASSETS).anchor) == (0, 0)
+
+
+def test_two_workers_on_construction() -> None:
+    # 緑の 2 人の上に、青の肉体労働者が重なる。自分の分だけを読む
+    io = FakeIo("phase3/054_construction_two", "phase3/031_turn_own", "phase3/054_construction_two")
+    memory = Memory()
+    memory.baseline = (frozenset(), frozenset())
+    state = recognizer(memory).observe(io, None).state
+    assert state is not None
+    found = {(p.owner, p.worker.role) for s, p in state.main if s is Space.CONSTRUCTION}
+    assert found == {(0, Role.LABORER)}
+
+
 def test_workers_on_the_board() -> None:
     io = FakeIo("phase3/002_continue", "phase3/018_pan2", "phase3/002_continue")
     state = recognizer(Memory()).observe(io, None).state
@@ -127,7 +168,6 @@ def test_workers_on_the_board() -> None:
         (Space.UNIVERSITY_SCIENTIST, 1, Role.LABORER),
         (Space.UNIVERSITY_PAY, 1, Role.LABORER),
         (Space.CONSTRUCTION, 0, Role.LABORER),
-        (Space.CONSTRUCTION, 1, Role.LABORER),
     }
     assert [(b.card, len(b.workers)) for b in state.players[1].buildings] == [
         (building_cards()["university_engineer"], 1)
@@ -161,6 +201,7 @@ def test_design_screen() -> None:
     [
         ("phase3/009_bomb_selected", ["compensator", "dear_john"]),
         ("phase3/026_next_turn", ["tear_drop", "tomboy"]),
+        ("phase3/062_design_unknown", ["nutcracker", "large_marge"]),
     ],
 )
 def test_design_choices(name: str, expected: list[str]) -> None:
@@ -181,3 +222,15 @@ def test_other_screens_send_nothing(name: str) -> None:
     result = recognizer(Memory()).observe(io, None)
     assert result.ui.kind is UiKind.UNKNOWN
     assert io.sent == []
+
+
+def test_game_over_is_read_from_the_log() -> None:
+    reader = recognizer(Memory())
+    start = FakeIo("phase3/030_turn_base", "phase3/031_turn_own", "phase3/030_turn_base")
+    before = reader.observe(start, None).state
+    assert before is not None
+    result = reader.observe(FakeIo("phase3/067_game_over"), before)
+    assert result.ui.kind is UiKind.GAME_OVER
+    assert result.state is not None
+    assert [p.score for p in result.state.players] == [0, 80]
+    assert ManhattanRules().outcome(result.state) == "lose"

@@ -34,7 +34,7 @@ def load(name: str) -> tuple[NDArray[np.uint8], tuple[int, int]]:
     if not path.exists() or not (ASSETS / "cards").exists():
         pytest.skip(f"素材が無い(Git管理外): {name}")
     image = np.asarray(cv2.imread(str(path)), dtype=np.uint8)
-    anchor = np.asarray(cv2.imread(str(ASSETS / "anchor_factories.png")), dtype=np.uint8)
+    anchor = np.asarray(cv2.imread(str(ASSETS / "anchor.png")), dtype=np.uint8)
     shift = locate_board(image, anchor)
     assert shift is not None
     return image, shift

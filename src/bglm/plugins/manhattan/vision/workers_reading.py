@@ -19,6 +19,8 @@ DARK_VALUE = 45  # 札の地の明るさの上限
 DARK_FRACTION = 0.1  # 札があるとみなす、暗い画素の割合
 COLOR_FRACTION = 0.05  # 人の色とみなす割合
 SATURATION = 110
+# 建設のマスの色の画素数。空は 0、技師は白衣と帽子で少なく 150 程度(実画面)
+CONSTRUCTION_PIXELS = 80
 
 
 class Token(Enum):
@@ -34,6 +36,12 @@ def _colors(hsv: NDArray[np.uint8]) -> dict[Token, NDArray[np.bool_]]:
     hue, sat, value = hsv[..., 0], hsv[..., 1], hsv[..., 2]
     vivid = (sat > SATURATION) & (value > DARK_VALUE)
     return {token: vivid & (hue >= lo) & (hue <= hi) for token, (lo, hi) in HUES.items()}
+
+
+def color_pixels(image: NDArray[np.uint8], token: Token) -> int:
+    """image の中の、token の色の画素数。"""
+    hsv = np.asarray(cv2.cvtColor(image, cv2.COLOR_BGR2HSV), dtype=np.uint8)
+    return int(_colors(hsv)[token].sum())
 
 
 def read_token(image: NDArray[np.uint8], x: int, y: int) -> Token | None:
@@ -69,5 +77,4 @@ def read_construction(image: NDArray[np.uint8], shift: tuple[int, int]) -> set[T
     if patch.size == 0:
         return set()
     hsv = np.asarray(cv2.cvtColor(patch, cv2.COLOR_BGR2HSV), dtype=np.uint8)
-    # 人の胴は 200 画素以上ある。盤の絵の小さな色は数えない
-    return {token for token, mask in _colors(hsv).items() if int(mask.sum()) > 200}
+    return {t for t, mask in _colors(hsv).items() if int(mask.sum()) > CONSTRUCTION_PIXELS}

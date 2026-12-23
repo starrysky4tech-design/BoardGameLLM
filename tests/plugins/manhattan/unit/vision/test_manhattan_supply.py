@@ -31,7 +31,7 @@ def load(name: str) -> NDArray[np.uint8]:
 
 
 def anchor() -> NDArray[np.uint8]:
-    return np.asarray(cv2.imread(str(ASSETS / "anchor_factories.png")), dtype=np.uint8)
+    return np.asarray(cv2.imread(str(ASSETS / "anchor.png")), dtype=np.uint8)
 
 
 # (画面, 自分の(肉体労働者, 科学者, 技師), 相手の同じ並び)

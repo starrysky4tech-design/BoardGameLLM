@@ -16,7 +16,7 @@ from bglm.plugins.manhattan.vision.workers_reading import Token, read_constructi
 
 ROOT = Path(__file__).resolve().parents[5]
 SCREENS = ROOT / "datasets" / "raw" / "manhattan" / "feasibility"
-ANCHOR = ROOT / "assets" / "manhattan" / "anchor_factories.png"
+ANCHOR = ROOT / "assets" / "manhattan" / "anchor.png"
 
 
 def load(path: Path) -> NDArray[np.uint8]:

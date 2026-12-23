@@ -27,10 +27,12 @@ class Screen(Enum):
     SETUP = "setup"
     CONSTRUCTION = "construction"
     HIRE = "hire"
+    REPAIR = "repair"  # 相手が修理を使うと、こちらにも出る
     BOMB_DESIGN = "bomb_design"
     GEAR_MENU = "gear_menu"
     QUIT_CONFIRM = "quit_confirm"
     LOG = "log"
+    TURN_BANNER = "turn_banner"  # 手番の始まりの演出。しばらくで消える
     BOARD = "board"
     BOARD_AWAY = "board_away"  # 対局中だが、盤の目印が画面に無い
     UNKNOWN = "unknown"
@@ -38,12 +40,14 @@ class Screen(Enum):
 
 # 重なる順。上にあるものを先に調べる
 DIALOGS = (
+    Screen.TURN_BANNER,
     Screen.QUIT_CONFIRM,
     Screen.GEAR_MENU,
     Screen.LOG,
     Screen.CONSTRUCTION,
     Screen.HIRE,
     Screen.BOMB_DESIGN,
+    Screen.REPAIR,
     Screen.SETUP,
     Screen.OFFLINE_MENU,
     Screen.MAIN_MENU,

@@ -8,8 +8,11 @@
 from bglm.core.models import Point
 from bglm.plugins.manhattan.logic.models import Role, Space
 
-# 盤の位置を測る目印(FACTORIES の見出し)の、基準の視点での左上
-ANCHOR_AT = Point(1286, 430)
+# 盤の位置を測る目印(Universities の左上の画びょうと飾り枠)の、基準の視点での左上と大きさ。
+# 画面左上のログの文字(y=135 まで)が重ならない高さの絵にする(視点を 2 段上げても y=260 より下)。
+# 下は、大学の枠の労働者の札(y=653 から)にかからないところで切る
+ANCHOR_AT = Point(1074, 602)
+ANCHOR_SIZE = (66, 42)
 
 # 労働者が 1 人入るマスの中心。建設は何人でも入るので、範囲で読む
 SLOTS: dict[Space, Point] = {
@@ -79,6 +82,8 @@ SCREEN_MARKS = {
     # OK ボタンの中。見出しは後ろの盤が透けるので使えない。選ぶ前は暗いので、明るさは比べない
     "bomb_design": (1780, 818, 1834, 868),
     "buttons": (2295, 20, 2365, 90),  # 右上の歯車
+    "repair": (696, 784, 1070, 814),  # 「Player 1, select a building to」
+    "turn_banner": (1128, 588, 1590, 628),  # 手番の始まりの帯の「TURN STARTS NOW!」
 }
 
 # ログの窓の文字の範囲(x0, y0, x1, y1)
@@ -110,17 +115,19 @@ OWN_VIEW_SHIFT = -342
 VIEW_TOLERANCE = 8  # 視点のずれの許容(実画面で 1 px の差)
 TAP_MS = 150  # 短い tap はボタンが反応しないことがある
 
-# 手札の爆弾カードの中心。下へ並ぶ。3 枚目からは自分の盤の視点でも画面の外になり、読まない
-HAND = (Point(905, 1114), Point(905, 1266))
+# 手札の爆弾カードの中心。右の列の上下、次に左の列(3 枚まで実画面で確認)。
+# 5 枚目以降の位置は未観測で、読まない
+HAND = (Point(905, 1114), Point(905, 1266), Point(802, 1114), Point(802, 1266))
 # カードの白い縁。中心から左右 CARD_EDGE の列が明るければカードがある(実画面で、有りは 255、無しは 80 以下)
 CARD_EDGE = 43
 CARD_EDGE_BRIGHT = 200
 
-# 左下のボタンの絵の範囲(x0, y0, x1, y1)。押せるときは明るい(実画面で 115〜145、押せないときは 63〜77)
+# 左下のボタンの絵の範囲(x0, y0, x1, y1)。押せるボタンは不透明で、押せるときの絵と画素が一致する。
+# 押せないボタンは半透明で、後ろ(相手の手札の白いカードなど)が透けるので、明るさでは決めない
 END_TURN_BUTTON = (157, 915, 217, 975)
 RETRIEVE_BUTTON = (257, 915, 317, 975)
-BUTTON_LIT = 100
-BUTTON_DIM = 90
+BUTTON_SAME = 15.0  # 押せる絵との画素の差の平均。これ以下は押せる(実画面で 0)
+BUTTON_OTHER = 30.0  # これ以上は押せない(実画面で 43 以上)
 
 # 得点の数字の範囲(コインの左上から)
 SCORE_OFFSET = (18, 96, 56, 124)
@@ -130,3 +137,28 @@ DESIGN_STRIP = (650, 505, 1850, 750)
 DESIGN_SCALES = (1.29, 1.43)
 # 爆弾を選ぶ画面のカード名。カードの中心からの (x0, y0, x1, y1)
 DESIGN_NAME = (-55, -43, 10, -27)
+
+# 視点の移動 1 段ぶんの盤のずれ(y)
+PAN_STEP_SHIFT = OWN_VIEW_SHIFT // OWN_VIEW_STEPS
+
+# 労働者を運ぶ `HoldDrag`(実機で置けた値)
+HOLD_MS = 600
+DRAG_STEPS = 12
+DRAG_STEP_MS = 60
+
+# 左下のボタン
+END_TURN_AT = Point(187, 945)
+RETRIEVE_AT = Point(287, 945)
+
+# 建設の選択の画面の、市場の 7 枚と OK
+CONSTRUCTION_CARDS = tuple(Point(x, 572) for x in (754, 919, 1084, 1249, 1413, 1578, 1743))
+CONSTRUCTION_OK = Point(1805, 791)
+# 雇う労働者の選択の、常用(左)と OK
+HIRE_OWN = Point(1053, 505)
+HIRE_OK = Point(1673, 771)
+# 爆弾を選ぶ画面の OK
+DESIGN_OK = Point(1806, 843)
+# 修理の画面の DONE
+REPAIR_DONE = Point(1806, 798)
+# 左上の記録(終局の「P2: Wins!」が出る)
+LOG_BOX = (90, 0, 1320, 140)

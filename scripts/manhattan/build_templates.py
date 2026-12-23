@@ -41,6 +41,9 @@ BOMBS = {
     "fat_chance": ("phase3/029_picked", 0),
     "small_fry": ("phase3/029_picked", 1),
     "oopsie_daisy": ("phase3/029_picked", 2),
+    "big_bertha": ("phase3/052_after_end", 0),
+    "nutcracker": ("phase3/052_after_end", 1),
+    "large_marge": ("phase3/052_after_end", 2),
 }
 # 画面の種類の目印を切り出す画面
 SCREEN_SOURCES = {
@@ -54,6 +57,8 @@ SCREEN_SOURCES = {
     "hire": "phase3/004_hire_engineer",
     "bomb_design": "phase3/008_after_end",
     "buttons": "feasibility/011_start",
+    "repair": "phase3/065_repair",
+    "turn_banner": "phase3/053_construction_role",
 }
 # 飛行機の目盛りの駒: (画面, 中心 x, 中心 y)。024 は盤が 172 上にずれている
 MARKERS = {
@@ -73,6 +78,13 @@ TOKENS = {
 }
 
 
+# 押せるときのボタンの絵: (画面, 範囲)
+BUTTONS = {
+    "end_turn": ("phase3/042_drop_top", layout.END_TURN_BUTTON),
+    "retrieve": ("phase3/040_resume", layout.RETRIEVE_BUTTON),
+}
+
+
 def crop(screen: str, x: int, y: int, size: tuple[int, int], out: Path) -> None:
     image = cv2.imread(str(SCREENS / f"{screen}.png"))
     if image is None:
@@ -88,7 +100,8 @@ def main() -> None:
     if anchor is None:
         raise SystemExit("画面が無い: 036_before_quit")
     OUT.mkdir(parents=True, exist_ok=True)
-    cv2.imwrite(str(OUT / "anchor_factories.png"), anchor[ay : ay + 35, ax : ax + 134])
+    aw, ah = layout.ANCHOR_SIZE
+    cv2.imwrite(str(OUT / "anchor.png"), anchor[ay : ay + ah, ax : ax + aw])
     start = cv2.imread(str(SCREENS / "feasibility/011_start.png"))
     if start is None:
         raise SystemExit("画面が無い: 011_start")
@@ -108,13 +121,16 @@ def main() -> None:
         image = cv2.imread(str(SCREENS / f"{screen}.png"))
         if image is None:
             raise SystemExit(f"画面が無い: {screen}")
-        anchor_image = np.asarray(cv2.imread(str(OUT / "anchor_factories.png")), dtype=np.uint8)
+        anchor_image = np.asarray(cv2.imread(str(OUT / "anchor.png")), dtype=np.uint8)
         shift = locate_board(np.asarray(image, dtype=np.uint8), anchor_image)
         if shift is None:
             raise SystemExit(f"盤の位置が測れない: {screen}")
         at = stacks[role]
         x = round(at.x + (count - 1) * layout.STACK_STEP) + shift[0]
         crop(screen, x, at.y + shift[1], layout.STACK_TOKEN_SIZE, OUT / "tokens" / f"{name}.png")
+    for name, (screen, (x0, y0, x1, y1)) in BUTTONS.items():
+        center = ((x0 + x1) // 2, (y0 + y1) // 2)
+        crop(screen, center[0], center[1], (x1 - x0, y1 - y0), OUT / "buttons" / f"{name}.png")
     for name, (screen, x, y) in MARKERS.items():
         crop(screen, x, y, layout.MARKER_SIZE, OUT / "markers" / f"{name}.png")
 

@@ -11,10 +11,11 @@ from bglm.toolkit.matching import match_score
 
 ROLE_THRESHOLD = 0.85  # 実画面で、本人の色は 0.93 以上、別の色は 0.79 以下
 ROLE_MARGIN = 0.05
-# 建設のマスは札が重なる。左端の列だけでも照合する(実画面で、本人は 0.84 以上、別の役割は 0.56 以下)
+# 建設のマスは札が重なる。左端の列だけでも照合する。細い列では別の役割の点も上がる
+# (実画面で、本人は 0.94 以上、別の役割は 0.845 以下)
 CONSTRUCTION_WIDTHS = (30, 16, 12)
 CONSTRUCTION_THRESHOLD = 0.8
-CONSTRUCTION_MARGIN = 0.15
+CONSTRUCTION_MARGIN = 0.08
 
 
 def _pick(scores: dict[Role, float], threshold: float, margin: float) -> Role | None:
