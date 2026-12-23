@@ -273,6 +273,46 @@ def _keep_setup(state: WingspanState, move: KeepSetup) -> WingspanState:
     return replace(state, to_move=state.first_player, queue=())
 
 
+_ACTION_HABITAT: dict[type, Habitat] = {
+    GainFood: Habitat.FOREST,
+    LayEggs: Habitat.GRASSLAND,
+    DrawCards: Habitat.WETLAND,
+}
+
+
+def own_deck_draw_powers(
+    before: WingspanState, after: WingspanState, table: CardTable, move: Move
+) -> int:
+    """この手で、手番の人の「全員が山札から引く」能力が何回使われたか(before → after は move の適用)。
+
+    追跡は能力の分を自動で手札に足すが、アプリは後から山札を押す案内を出す。その案内で二重に足さないために数える。
+    """
+    player = before.to_move
+    pending = next((t for t in before.queue if isinstance(t, PowersTask) and not t.played), None)
+    if pending is not None:
+        habitat, first = pending.habitat, pending.next_index
+    else:
+        started = _ACTION_HABITAT.get(type(move))
+        if started is None:
+            return 0
+        habitat, first = started, len(before.players[player].row(started)) - 1
+    left = next(
+        (
+            t.next_index
+            for t in after.queue
+            if isinstance(t, PowersTask) and not t.played and t.habitat is habitat
+        ),
+        -1,
+    )
+    if after.to_move != player:
+        left = -1  # 手番が終わった。残りの列は無い
+    row = before.players[player].row(habitat)
+    return sum(
+        table.bird(row[i].name).power.kind == "all_draw_deck"
+        for i in range(left + 1, min(first + 1, len(row)))
+    )
+
+
 def apply_move(state: WingspanState, table: CardTable, move: Move) -> WingspanState:
     if isinstance(
         move,

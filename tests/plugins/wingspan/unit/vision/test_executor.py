@@ -21,6 +21,7 @@ from bglm.plugins.wingspan.logic.state import (
     AckConfirm,
     AckLook,
     AckRoll,
+    AckTurnStart,
     Decline,
     DrawCards,
     DrawTask,
@@ -780,3 +781,42 @@ def test_recover_gives_up_when_the_screen_never_settles() -> None:
 
     assert not executor(["unknown"]).recover(io, ExecutionResult(False, "x"))
     assert io.actions == []
+
+
+def test_the_deck_prompt_after_my_own_draw_power_does_not_add_a_second_card() -> None:
+    """湿地のウィルソンタシギ「各プレイヤーは山札から 1 枚引く」。自分は 札の行動の 1 枚 + 能力の 1 枚だけ。"""
+    tracker = Tracker()
+    run = executor(["mat"])
+    run._tracker = tracker
+    mine = board(hand=("?",)).with_row(W, (PlacedBird("ウィルソンタシギ"),))
+    start = state_with(mine, deck=("?",) * 6, tray=("", "", ""))
+    drawing = run._rules.apply(start, DrawCards())
+    after_take = run._rules.apply(drawing, TakeDeck())
+    predicted = run._count_deck_draws(drawing, TakeDeck(), after_take)
+
+    assert len(predicted.players[0].hand) == 3
+    assert tracker.owed_deck_draws == 1
+
+    prompted = replace(predicted, to_move=0, queue=(DrawTask(1),), tray=("", "", ""))
+    after_prompt = run._count_deck_draws(
+        prompted, TakeDeck(), run._rules.apply(prompted, TakeDeck())
+    )
+
+    assert len(after_prompt.players[0].hand) == 3
+    assert tracker.owed_deck_draws == 0
+
+
+def test_the_deck_prompt_from_the_opponents_power_still_adds_the_card() -> None:
+    tracker = Tracker(owed_deck_draws=1)
+    run = executor(["mat"])
+    run._tracker = tracker
+    prompted = state_with(
+        board(hand=("?",)), queue=(DrawTask(1),), tray=("", "", ""), deck=("?",) * 6
+    )
+
+    run._count_deck_draws(prompted, AckTurnStart(), prompted)
+    after_prompt = run._count_deck_draws(
+        prompted, TakeDeck(), run._rules.apply(prompted, TakeDeck())
+    )
+
+    assert len(after_prompt.players[0].hand) == 2

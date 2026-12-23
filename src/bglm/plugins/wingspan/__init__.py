@@ -83,12 +83,14 @@ class WingspanPlugin:
         return {
             "state": self._tracker.state,
             "round_hint": self._tracker.round_hint,
+            "owed_deck_draws": self._tracker.owed_deck_draws,
             "rng": self._rng.getstate(),
         }
 
     def restore_memory(self, memory: Any) -> None:
         self._tracker.state = memory["state"]
         self._tracker.round_hint = memory["round_hint"]
+        self._tracker.owed_deck_draws = memory.get("owed_deck_draws", 0)  # 古い記録には無い
         self._rng.setstate(memory["rng"])
 
     def vlm_profile(self) -> VlmProfile | None:

@@ -15,3 +15,5 @@ class Tracker:
     state: WingspanState | None = None
     # 手番開始のダイアログで読んだ、ラウンド(1〜4)。再開の初期状態を作るときだけ使う
     round_hint: int | None = None
+    # 自分の「全員が山札から引く」能力で手札に足し終えた分のうち、アプリの山札の案内がまだ出ていない回数
+    owed_deck_draws: int = 0

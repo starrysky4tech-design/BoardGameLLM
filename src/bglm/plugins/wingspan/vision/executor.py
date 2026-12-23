@@ -62,6 +62,7 @@ from bglm.plugins.wingspan.logic.state import (
     UsePower,
     WingspanState,
 )
+from bglm.plugins.wingspan.logic.turn import own_deck_draw_powers
 from bglm.plugins.wingspan.vision import layout, power_panel
 from bglm.plugins.wingspan.vision.counters import hud_shift
 from bglm.plugins.wingspan.vision.feeder import read_feeder
@@ -239,7 +240,7 @@ class WingspanExecutor:
                 predicted = self._as_bonus_pick(state, predicted)
             if self._reveal_picked:
                 predicted = self._as_reveal_pick(state, predicted)
-            self._tracker.state = predicted
+            self._tracker.state = self._count_deck_draws(state, move, predicted)
         return ExecutionResult(True, actions=tuple(actions))
 
     def recover(self, io: GameIo, result: ExecutionResult) -> bool:
@@ -494,6 +495,32 @@ class WingspanExecutor:
         ):
             steps.append(Step(self._hud_press(*layout.CONFIRM), pause=2.0))
         return steps
+
+    def _count_deck_draws(
+        self, before: WingspanState, move: Move, predicted: WingspanState
+    ) -> WingspanState:
+        """自分の能力で足し済みの札の、後から出る山札の案内では、もう 1 枚足さない。"""
+        tracker = self._tracker
+        assert tracker is not None
+        if isinstance(move, KeepSetup | AckTurnStart | AckRound):
+            tracker.owed_deck_draws = (
+                0  # 自分の能力の案内は、手番の中で出る。相手の能力の案内は足す
+            )
+            return predicted
+        if (
+            isinstance(move, TakeDeck)
+            and tracker.owed_deck_draws > 0
+            and before.queue == (DrawTask(1),)  # 追跡に決定の無い案内
+            and not any(before.tray)
+        ):
+            tracker.owed_deck_draws -= 1
+            me = before.to_move
+            fixed = replace(predicted.players[me], hand=before.players[me].hand)
+            return replace(predicted, deck=before.deck, discard=before.discard).with_player(
+                me, fixed
+            )
+        tracker.owed_deck_draws += own_deck_draw_powers(before, predicted, self._table, move)
+        return predicted
 
     @staticmethod
     def _as_bonus_pick(before: WingspanState, after: WingspanState) -> WingspanState:
