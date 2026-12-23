@@ -159,8 +159,9 @@ class AgentRunner[S, M]:
         except UserAbortError:
             self._save_stop_record(chosen=None)
             return StopReason.USER_ABORT
-        except (SourceLostError, InputRejectedError):
-            self._save_stop_record(chosen=None)
+        except (SourceLostError, InputRejectedError) as e:
+            self._detail = str(e)
+            self._save_stop_record(chosen=None, detail=self._detail)
             return StopReason.SOURCE_LOST
 
     def _iterate(self) -> StopReason | None:
@@ -264,8 +265,13 @@ class AgentRunner[S, M]:
         try:
             result = self._executor.execute(self._io, state, move)
         except (UserAbortError, SourceLostError, InputRejectedError) as e:
+            self._detail = str(e) or None
             self._save_stop_record(
-                [*frames, *self._io.take_frames()], recognition, chosen=move, legal_count=len(legal)
+                [*frames, *self._io.take_frames()],
+                recognition,
+                chosen=move,
+                legal_count=len(legal),
+                detail=self._detail,
             )
             return (
                 StopReason.USER_ABORT if isinstance(e, UserAbortError) else StopReason.SOURCE_LOST

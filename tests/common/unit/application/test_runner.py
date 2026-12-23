@@ -245,6 +245,7 @@ class TestSourceLost:
         summary = h.run()
 
         assert summary.stop_reason is StopReason.SOURCE_LOST
+        assert summary.detail == str(error)  # 原因を追えるように、例外の内容を残す
         assert len(h.sink.steps) == 1
         assert h.sink.steps[0].chosen_move == {"type": "Go"}
         assert len(h.sink.steps[0].actions) == 1  # 失敗するまでに送った分は残る
