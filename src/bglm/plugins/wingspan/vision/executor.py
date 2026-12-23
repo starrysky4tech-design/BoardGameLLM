@@ -84,7 +84,8 @@ DRAG_MS = 1500
 POLL_SEC = 1.0
 WAIT_SEC = 8.0
 DECK_ANIMATION_SEC = 6.0  # 山札から引いた後は、演出の間(約 5 秒)確定が効かない(RESULT.md §9)
-TURN_START_AT = (1216, 650)  # 手番開始のダイアログ(中央)を押す位置
+# 手番開始のダイアログを押す位置。ダイアログの中で、下に盤の枠もトレイの札も無い所(中央だと、押下が下の盤に届くことがある)
+TURN_START_AT = (1000, 785)
 FORBIDDEN_SCREENS = ("dialog:game_menu", "dialog:store", "unknown")
 SKIP_CONFIRM_SCREEN = "confirm:skip"
 

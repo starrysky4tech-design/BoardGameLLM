@@ -122,6 +122,16 @@ def merge_board(previous: PlayerBoard, read: MatRead) -> tuple[PlayerBoard, tupl
     return board, tuple(problems)
 
 
+def _unread_birds_appeared(before: WingspanState, after: WingspanState, me: int) -> bool:
+    """追跡に無い鳥が、名前の読めないまま自分の盤に増えた。"""
+    old, new = before.players[me], after.players[me]
+    return any(
+        bird.name == UNKNOWN_CARD
+        for habitat in HABITATS
+        for bird in new.row(habitat)[len(old.row(habitat)) :]
+    )
+
+
 @dataclass(frozen=True)
 class Resume:
     """再開のとき、画面から読めないもの(手札の枚数、ラウンド、ボーナスの枚数)。手番開始のダイアログが出ていれば、ラウンドは読める。"""
@@ -131,7 +141,8 @@ class Resume:
     bonus_count: int = 1
 
 
-TURN_START_AT = Point(1216, 650)  # 手番開始のダイアログ(中央)を押す位置(RESULT.md §11)
+# 手番開始のダイアログを押す位置。ダイアログの中で、下に盤の枠もトレイの札も無い所(中央だと、押下が下の盤に届くことがある)
+TURN_START_AT = Point(1000, 785)
 BOOTSTRAP_TRIES = 12
 UNKNOWN_DECK_SIZE = 80  # 山札は不明。読めない札を多めに並べる(引いても、置く・払うの対象にならない)
 KNOWN_BONUS_NAMES = ("野鳥調査員", "鷹匠", "飼育管理者", "草原管理者")  # 実機で見えたボーナス
@@ -327,6 +338,10 @@ class WingspanRecognizer:
                 sleep=self._sleep,
             )
             result = self.recognize(image, tracked)
+            if result.state is not None and _unread_birds_appeared(tracked, result.state, self._me):
+                # ダイアログが滑り込む途中の盤は、端が読めない鳥に見える(実機 2026-12-23)。落ち着くのを待って撮り直す
+                self._sleep(UNKNOWN_RETRY_SEC)
+                result = self.recognize(io.capture().image, tracked)
             for _ in range(UNKNOWN_RETRIES):
                 if result.ui.kind is not UiKind.UNKNOWN:
                     break

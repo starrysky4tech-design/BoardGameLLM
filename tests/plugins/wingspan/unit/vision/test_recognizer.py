@@ -7,9 +7,10 @@ from dataclasses import replace
 from pathlib import Path
 
 import cv2
+import numpy as np
 import pytest
 
-from bglm.core.models import UiKind
+from bglm.core.models import Recognition, UiKind, UiState
 from bglm.plugins.wingspan.logic.board import TURNS_PER_ROUND
 from bglm.plugins.wingspan.logic.cards import default_table
 from bglm.plugins.wingspan.logic.goals import all_goal_tiles
@@ -403,3 +404,27 @@ def test_tuck_prompt_without_a_pending_decision_is_skipped() -> None:
     result = rec.recognize(image("478_tuck_prompt_after_skipped_lay"), previous_state())
     assert result.ui.kind is UiKind.PLAYABLE and result.ui.screen == "prompt:tuck"
     assert result.state is not None and result.state.ack == "skip" and result.state.queue == ()
+
+
+@pytest.mark.parametrize(("name", "captures"), [(UNKNOWN_CARD, 2), ("コマツグミ", 1)])
+def test_an_unreadable_new_bird_is_confirmed_by_a_second_capture(
+    monkeypatch: pytest.MonkeyPatch, name: str, captures: int
+) -> None:
+    before = previous_state()
+    me = before.players[0].with_row(Habitat.GRASSLAND, (PlacedBird(name),))
+    covered = Recognition(UiState(UiKind.PLAYABLE, "my_turn"), before.with_player(0, me), 1.0)
+    settled = Recognition(UiState(UiKind.PLAYABLE, "dialog:turn_start"), before, 1.0)
+    reads = iter([covered, settled])
+    rec = recognizer()
+    rec._sleep = lambda _sec: None
+    rec._tracker.state = before
+    monkeypatch.setattr(rec, "recognize", lambda _image, _previous: next(reads))
+    monkeypatch.setattr(
+        "bglm.plugins.wingspan.vision.recognizer.close_stray_zoom",
+        lambda _io, _count, _plain, image, **_kwargs: image,
+    )
+    io = SequenceIo(np.zeros((1080, 2432, 3), dtype=np.uint8))
+
+    result = rec.observe(io, None)
+
+    assert result is (settled if captures == 2 else covered)
