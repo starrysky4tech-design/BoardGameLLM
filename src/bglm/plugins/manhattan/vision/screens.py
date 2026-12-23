@@ -2,7 +2,7 @@
 
 ダイアログを先に調べる。下の画面が暗くなるダイアログでは、右上の歯車の明るさが変わる
 (相関は明るさを打ち消すので、画素の差も見る)。どれにも当たらない画面は UNKNOWN。
-爆弾の設計などの画面はまだ観測していないので、歯車が明るいまま重なると見分けられない。
+爆弾の建造・実験などの画面はまだ観測していないので、歯車が明るいまま重なると見分けられない。
 盤を読む側は、盤の目印と中身の読み取りでも確かめること。
 """
 
@@ -25,6 +25,8 @@ class Screen(Enum):
     OFFLINE_MENU = "offline_menu"
     SETUP = "setup"
     CONSTRUCTION = "construction"
+    HIRE = "hire"
+    BOMB_DESIGN = "bomb_design"
     GEAR_MENU = "gear_menu"
     QUIT_CONFIRM = "quit_confirm"
     LOG = "log"
@@ -39,6 +41,8 @@ DIALOGS = (
     Screen.GEAR_MENU,
     Screen.LOG,
     Screen.CONSTRUCTION,
+    Screen.HIRE,
+    Screen.BOMB_DESIGN,
     Screen.SETUP,
     Screen.OFFLINE_MENU,
     Screen.MAIN_MENU,

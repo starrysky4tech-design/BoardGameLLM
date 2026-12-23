@@ -22,6 +22,11 @@ kind = "mine"
 slots = ["any", "any"]
 outputs = [{ yellow = 2 }]
 
+[buildings.mine_3]
+kind = "mine"
+slots = ["any", "any"]
+outputs = [{ yellow = 3 }]
+
 [buildings.factory_fighter]
 kind = "factory"
 slots = ["any"]
@@ -74,3 +79,30 @@ engineers = 2
 load_cost = 2
 points = 15
 tested_points = 15
+
+[bombs.big_enchilada]
+fuel = "plutonium"
+fuel_amount = 4
+scientists = 1
+engineers = 2
+load_cost = 2
+points = 9
+tested_points = 16
+
+[bombs.tear_drop]
+fuel = "uranium"
+fuel_amount = 4
+scientists = 1
+engineers = 1
+load_cost = 2
+points = 14
+tested_points = 14
+
+[bombs.tomboy]
+fuel = "uranium"
+fuel_amount = 5
+scientists = 2
+engineers = 2
+load_cost = 3
+points = 24
+tested_points = 24

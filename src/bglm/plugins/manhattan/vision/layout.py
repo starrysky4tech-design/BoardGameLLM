@@ -6,7 +6,7 @@
 """
 
 from bglm.core.models import Point
-from bglm.plugins.manhattan.logic.models import Space
+from bglm.plugins.manhattan.logic.models import Role, Space
 
 # 盤の位置を測る目印(FACTORIES の見出し)の、基準の視点での左上
 ANCHOR_AT = Point(1286, 430)
@@ -71,8 +71,25 @@ SCREEN_MARKS = {
     "gear_menu": (1100, 645, 1400, 700),
     "quit_confirm": (960, 415, 1540, 475),
     "log": (2238, 178, 2292, 228),
+    "hire": (1545, 735, 1618, 808),  # 雇う労働者の選択の Cancel(建設の Cancel と位置が違う)
+    "bomb_design": (1000, 410, 1295, 450),  # 「... to Design.」の見出し
     "buttons": (2295, 20, 2365, 90),  # 右上の歯車
 }
 
 # ログの窓の文字の範囲(x0, y0, x1, y1)
 LOG_AREA = (200, 205, 2200, 830)
+
+# 手元の常用労働者の束。札は左端が固定で、1 人増えるごとに右へ STACK_STEP ずつ広がり、
+# いちばん右の札の絵が全部見える。値は 1 人のときの札の中心
+OWN_STACKS = {
+    Role.LABORER: Point(1067, 862),
+    Role.SCIENTIST: Point(1194, 862),
+    Role.ENGINEER: Point(1321, 862),
+}
+OPPONENT_STACKS = {
+    Role.LABORER: Point(670, 343),
+    Role.SCIENTIST: Point(670, 485),
+    Role.ENGINEER: Point(670, 620),
+}
+STACK_STEP = 11.5
+STACK_TOKEN_SIZE = (30, 56)  # 札の内側(幅, 高さ)
