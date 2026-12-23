@@ -484,7 +484,8 @@ class WingspanRecognizer:
         if previous is None:
             return _unknown(screen, "no_previous_state")
         if read.kind is DialogKind.TURN_START:
-            return Recognition(UiState(UiKind.PLAYABLE, screen), self._turn_started(previous), 1.0)
+            state = self._follow_header(self._turn_started(previous), read.round_no)
+            return Recognition(UiState(UiKind.PLAYABLE, screen), state, 1.0)
         if read.kind is DialogKind.ROUND_SCORE:
             return Recognition(UiState(UiKind.PLAYABLE, screen), self._round_scored(previous), 1.0)
         return _unknown(screen, "dialog_unhandled")
@@ -497,6 +498,17 @@ class WingspanRecognizer:
             board = previous.players[opp]
             state = previous.with_player(opp, replace(board, cubes=board.cubes - 1))
         return replace(state, to_move=self._me, ack="turn_start", queue=())
+
+    def _follow_header(self, state: WingspanState, round_no: int | None) -> WingspanState:
+        """ダイアログの「ラウンド n/4」に、追跡のラウンドを合わせる。
+
+        相手の能力の割り込みでもこのダイアログが出るため、追跡の予測はラウンドを早く進めることがある
+        (実機 2026-12-23: 1 ラウンド先に進み、最後のラウンドの最初で終局と判定した)。読めない値・範囲外の値は使わない。
+        同じ表示の「残り m 手番」は使わない(7 を 1 と読む。キューブは盤の欄の数字で入る)。
+        """
+        if round_no is None or not 1 <= round_no <= len(TURNS_PER_ROUND):
+            return state
+        return replace(state, round_index=round_no - 1)
 
     def _round_scored(self, previous: WingspanState) -> WingspanState:
         """ラウンドの採点の画面。追跡がまだ前のラウンドなら、ラウンドを終える(目的の点は、読めない目的として 0 点)。"""
@@ -594,6 +606,9 @@ class WingspanRecognizer:
                     round_index=previous.round_index + 1,
                     first_player=(previous.first_player + 1) % len(previous.players),
                 )
+            if state.terminal and read.counters.cubes:
+                # 追跡では終局でも、自分の番の盤に手番が残っている。画面が正しい(最後のラウンドに戻す)
+                state = replace(state, round_index=len(TURNS_PER_ROUND) - 1)
             state = replace(state, feeder=read.feeder, tray=read.tray, to_move=self._me)
         if problems:
             return Recognition(UiState(UiKind.UNKNOWN, screen), None, LOW_CONFIDENCE, problems)

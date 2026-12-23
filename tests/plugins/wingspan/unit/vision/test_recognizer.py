@@ -428,3 +428,21 @@ def test_an_unreadable_new_bird_is_confirmed_by_a_second_capture(
     result = rec.observe(io, None)
 
     assert result is (settled if captures == 2 else covered)
+
+
+@pytest.mark.parametrize(
+    ("round_no", "expected_round"),
+    [
+        (1, 0),  # 追跡が先に進んでいた(割り込みのダイアログ。実機 2026-12-23)
+        (4, 3),
+        (None, 1),  # 読めなければ、何も変えない
+        (0, 1),
+        (5, 1),  # 範囲外
+    ],
+)
+def test_the_turn_header_corrects_the_tracked_round(
+    round_no: int | None, expected_round: int
+) -> None:
+    after = recognizer()._follow_header(previous_state(round_index=1), round_no)
+
+    assert after.round_index == expected_round
