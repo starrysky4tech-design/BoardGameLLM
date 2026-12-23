@@ -18,6 +18,7 @@ from bglm.toolkit.matching import best_match
 MARK_THRESHOLD = 0.9
 MARK_MARGIN = 6  # 探すときに外へ広げる量
 BRIGHTNESS_LIMIT = 20.0  # 画素の差の平均の上限(実画面で、同じ画面は 5 未満)
+ANY_BRIGHTNESS = {"bomb_design"}  # ボタンが押せる前後で明るさが変わる目印
 
 
 class Screen(Enum):
@@ -56,6 +57,8 @@ def _shows(image: NDArray[np.uint8], name: str, template: NDArray[np.uint8]) -> 
     match = best_match(window, template)
     if match.score < MARK_THRESHOLD:
         return False
+    if name in ANY_BRIGHTNESS:
+        return True
     h, w = template.shape[:2]
     found = window[match.y : match.y + h, match.x : match.x + w]
     difference = np.abs(found.astype(np.int16) - template.astype(np.int16))

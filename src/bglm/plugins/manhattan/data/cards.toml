@@ -106,3 +106,30 @@ engineers = 2
 load_cost = 3
 points = 24
 tested_points = 24
+
+[bombs.fat_chance]
+fuel = "plutonium"
+fuel_amount = 5
+scientists = 2
+engineers = 2
+load_cost = 3
+points = 11
+tested_points = 19
+
+[bombs.small_fry]
+fuel = "uranium"
+fuel_amount = 3
+scientists = 1
+engineers = 0
+load_cost = 1
+points = 9
+tested_points = 9
+
+[bombs.oopsie_daisy]
+fuel = "uranium"
+fuel_amount = 4
+scientists = 1
+engineers = 2
+load_cost = 2
+points = 16
+tested_points = 16

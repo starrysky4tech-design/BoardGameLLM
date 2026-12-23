@@ -28,6 +28,10 @@ SLOTS: dict[Space, Point] = {
     Space.UNIVERSITY_ENGINEER: Point(1157, 690),
     Space.UNIVERSITY_SCIENTIST: Point(1198, 690),
     Space.UNIVERSITY_PAY: Point(1240, 690),
+    Space.DESIGN_BOMB: Point(1342, 690),
+    Space.REACTOR: Point(1430, 690),
+    Space.ENRICHMENT: Point(1483, 690),
+    Space.ESPIONAGE: Point(861, 523),
 }
 # 建設の範囲(x0, y0, x1, y1)
 CONSTRUCTION_AREA = (918, 490, 1082, 590)
@@ -72,7 +76,8 @@ SCREEN_MARKS = {
     "quit_confirm": (960, 415, 1540, 475),
     "log": (2238, 178, 2292, 228),
     "hire": (1545, 735, 1618, 808),  # 雇う労働者の選択の Cancel(建設の Cancel と位置が違う)
-    "bomb_design": (1000, 410, 1295, 450),  # 「... to Design.」の見出し
+    # OK ボタンの中。見出しは後ろの盤が透けるので使えない。選ぶ前は暗いので、明るさは比べない
+    "bomb_design": (1780, 818, 1834, 868),
     "buttons": (2295, 20, 2365, 90),  # 右上の歯車
 }
 
@@ -93,3 +98,35 @@ OPPONENT_STACKS = {
 }
 STACK_STEP = 11.5
 STACK_TOKEN_SIZE = (30, 56)  # 札の内側(幅, 高さ)
+
+# 右上の表示ボタン(基準の視点に戻す)と、視点を上へ 1 段(約 171 px)動かす操作。
+# 自分の盤は基準の視点では画面の下に切れるので、2 段上げて読む
+VIEW_BUTTON = Point(2330, 245)
+PAN_FROM = Point(1800, 700)
+PAN_TO = Point(1800, 528)
+PAN_MS = 1500
+OWN_VIEW_STEPS = 2
+OWN_VIEW_SHIFT = -342
+VIEW_TOLERANCE = 8  # 視点のずれの許容(実画面で 1 px の差)
+TAP_MS = 150  # 短い tap はボタンが反応しないことがある
+
+# 手札の爆弾カードの中心。下へ並ぶ。3 枚目からは自分の盤の視点でも画面の外になり、読まない
+HAND = (Point(905, 1114), Point(905, 1266))
+# カードの白い縁。中心から左右 CARD_EDGE の列が明るければカードがある(実画面で、有りは 255、無しは 80 以下)
+CARD_EDGE = 43
+CARD_EDGE_BRIGHT = 200
+
+# 左下のボタンの絵の範囲(x0, y0, x1, y1)。押せるときは明るい(実画面で 115〜145、押せないときは 63〜77)
+END_TURN_BUTTON = (157, 915, 217, 975)
+RETRIEVE_BUTTON = (257, 915, 317, 975)
+BUTTON_LIT = 100
+BUTTON_DIM = 90
+
+# 得点の数字の範囲(コインの左上から)
+SCORE_OFFSET = (18, 96, 56, 124)
+
+# 爆弾を選ぶ画面の、カードが並ぶ範囲と、カードの拡大率(選んだカードは小さくなる)
+DESIGN_STRIP = (650, 505, 1850, 750)
+DESIGN_SCALES = (1.29, 1.43)
+# 爆弾を選ぶ画面のカード名。カードの中心からの (x0, y0, x1, y1)
+DESIGN_NAME = (-55, -43, 10, -27)

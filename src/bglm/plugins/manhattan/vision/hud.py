@@ -22,6 +22,7 @@ _ZERO = str.maketrans({"o": "0", "O": "0", "。": "0"})
 class PlayerHud:
     money: int | None
     yellow: int | None
+    score: int | None = None
 
 
 @dataclass(frozen=True)
@@ -47,7 +48,9 @@ def read_hud(image: NDArray[np.uint8], coin: NDArray[np.uint8]) -> Hud | None:
         x, y = x0 + match.x, top + match.y
         money = recognize_line(image, (x - 6, y + 12, x + 30, y + 40), 4)
         yellow = recognize_line(image, (x + 45, y + 12, x + 75, y + 40), 4)
-        players.append(PlayerHud(parse_number(money), parse_number(yellow)))
+        x0_, y0_, x1_, y1_ = layout.SCORE_OFFSET
+        score = recognize_line(image, (x + x0_, y + y0_, x + x1_, y + y1_), 4)
+        players.append(PlayerHud(parse_number(money), parse_number(yellow), parse_number(score)))
         heights.append(y)
     gap = heights[1] - heights[0]
     current = 0 if gap > RAISED_GAP else 1 if gap < -RAISED_GAP else None

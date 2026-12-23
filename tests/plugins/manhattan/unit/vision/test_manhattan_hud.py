@@ -29,7 +29,9 @@ def test_hud(name: str, mine: tuple[int, int], theirs: tuple[int, int], current:
         pytest.skip(f"素材が無い(Git管理外): {name}")
     image = np.asarray(cv2.imread(str(path)), dtype=np.uint8)
     coin = np.asarray(cv2.imread(str(COIN)), dtype=np.uint8)
-    assert read_hud(image, coin) == Hud((PlayerHud(*mine), PlayerHud(*theirs)), current)
+    assert read_hud(image, coin) == Hud(
+        (PlayerHud(*mine, score=0), PlayerHud(*theirs, score=0)), current
+    )
 
 
 def test_unreadable_number_is_none() -> None:

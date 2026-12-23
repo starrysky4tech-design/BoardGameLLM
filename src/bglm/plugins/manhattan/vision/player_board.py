@@ -12,12 +12,12 @@ from numpy.typing import NDArray
 
 from bglm.core.models import Point
 from bglm.plugins.manhattan.vision import layout
-from bglm.plugins.manhattan.vision.card_reading import Templates, read_card
+from bglm.plugins.manhattan.vision.card_reading import Templates, ranked, read_card
 from bglm.plugins.manhattan.vision.workers_reading import Token, read_token
 from bglm.toolkit.matching import match_score
 
 FLAT_STD = 15.0  # 空のマスの明るさのばらつきの上限(実画面で、空は 9 以下、カードは 54 以上)
-OCCUPIED_THRESHOLD = 0.9
+OCCUPIED_THRESHOLD = 0.85  # 実画面で、正しいカードは 0.88 以上、ほかは 0.7 以下
 OCCUPIED_MARGIN = 0.05
 ICON = 40  # 左下の産出の絵の幅
 
@@ -43,9 +43,7 @@ def _occupied_score(window: NDArray[np.uint8], template: NDArray[np.uint8]) -> f
 
 
 def _read_occupied(window: NDArray[np.uint8], templates: Templates) -> str | None:
-    scores = sorted(
-        ((_occupied_score(window, t), name) for name, t in templates.items()), reverse=True
-    )
+    scores = ranked(window, templates, _occupied_score)
     if not scores or scores[0][0] < OCCUPIED_THRESHOLD:
         return None
     if len(scores) > 1 and scores[0][0] - scores[1][0] < OCCUPIED_MARGIN:
@@ -68,9 +66,9 @@ def _read_slot(
     if float(np.std(cv2.cvtColor(window, cv2.COLOR_BGR2GRAY))) < FLAT_STD:
         return SlotReading(None)
     worker = read_token(image, cx, cy)
-    if worker is None:
-        card = read_card(image, at, shift, templates)
-    else:
+    card = None if worker is not None else read_card(image, at, shift, templates)
+    # 労働者がいなくても、置ける印の白い枠がカードの中央に重なる。中央を除いて照合し直す
+    if card is None:
         card = _read_occupied(window, templates)
     return None if card is None else SlotReading(card, worker)
 

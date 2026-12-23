@@ -14,8 +14,10 @@ from bglm.plugins.manhattan.logic.models import Space
 from bglm.plugins.manhattan.vision import layout
 
 DARK_VALUE = 45  # 札の地の明るさの上限
-DARK_FRACTION = 0.2  # 札があるとみなす、暗い画素の割合(実画面で、空は 0.01 以下、札は 0.34〜0.4)
-COLOR_FRACTION = 0.08  # 人の色とみなす割合
+# 札の黒地と人の色の割合は、同じ盤でも撮影ごとに揺れる(暗い画素 0.25〜0.40、色 0.079〜0.09)。
+# 空のマスは暗い画素 0.023 以下、色 0.019 以下なので、その間に置く
+DARK_FRACTION = 0.1  # 札があるとみなす、暗い画素の割合
+COLOR_FRACTION = 0.05  # 人の色とみなす割合
 SATURATION = 110
 
 

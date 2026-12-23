@@ -38,6 +38,9 @@ BOMBS = {
     "big_enchilada": ("phase3/020_after_ai", 0),
     "tear_drop": ("phase3/020_after_ai", 1),
     "tomboy": ("phase3/020_after_ai", 2),
+    "fat_chance": ("phase3/029_picked", 0),
+    "small_fry": ("phase3/029_picked", 1),
+    "oopsie_daisy": ("phase3/029_picked", 2),
 }
 # 画面の種類の目印を切り出す画面
 SCREEN_SOURCES = {
