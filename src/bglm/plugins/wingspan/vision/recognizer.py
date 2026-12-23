@@ -141,8 +141,7 @@ class Resume:
     bonus_count: int = 1
 
 
-# 手番開始のダイアログを押す位置。ダイアログの中で、下に盤の枠もトレイの札も無い所(中央だと、押下が下の盤に届くことがある)
-TURN_START_AT = Point(1000, 785)
+TURN_START_AT = Point(1216, 650)  # 手番開始のダイアログ(中央)を押す位置(RESULT.md §11)
 BOOTSTRAP_TRIES = 12
 UNKNOWN_DECK_SIZE = 80  # 山札は不明。読めない札を多めに並べる(引いても、置く・払うの対象にならない)
 KNOWN_BONUS_NAMES = ("野鳥調査員", "鷹匠", "飼育管理者", "草原管理者")  # 実機で見えたボーナス

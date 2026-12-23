@@ -145,10 +145,11 @@ def test_each_action_uses_its_own_row_and_prompt() -> None:
         assert is_press(io.actions[0], x, y)
 
 
-def test_lay_eggs_accepts_the_cannot_lay_skip_prompt() -> None:
+@pytest.mark.parametrize("screen", ["prompt:nothing_to_do", "prompt:unknown"])
+def test_lay_eggs_accepts_the_cannot_lay_skip_prompt(screen: str) -> None:
     # 全ての鳥の卵が上限だと、選択画面でなく「産卵できる鳥がいません。スキップしてください」(実機 2026-12-19)が出る
     io = FakeIo()
-    result = executor(["mat", "prompt:unknown"]).execute(io, state_of(), LayEggs())
+    result = executor(["mat", screen]).execute(io, state_of(), LayEggs())
     assert result.success
 
 
